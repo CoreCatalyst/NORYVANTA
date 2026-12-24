@@ -46,7 +46,6 @@ export const COMPANY_CONFIG = {
     addressCountry: "IN",
     countryName: "India",
   },
-  github: "https://github.com/CoreCatalyst/NORYVANTA",
   // Built directly from the verified street address (no invented coordinates or pins).
   googleMapsDirectionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
     DIRECTIONS_ADDRESS

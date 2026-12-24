@@ -231,12 +231,6 @@ export default async function CompanyProfilePage() {
                   href: getResolvedMapsDirectionsUrl(settings),
                   external: true,
                 },
-                {
-                  label: "GitHub Repository",
-                  value: settings.githubUrl || COMPANY_CONFIG.github,
-                  href: settings.githubUrl || COMPANY_CONFIG.github,
-                  external: true,
-                },
               ] as { label: string; value: string; href?: string; external?: boolean }[]).map(
                 (item) => {
                   const isPh =

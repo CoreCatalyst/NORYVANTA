@@ -77,7 +77,7 @@ export const DEFAULT_SITE_SETTINGS = {
   instagramEnabled: false,
   facebookEnabled: false,
   twitterEnabled: false,
-  githubEnabled: true,
+  githubEnabled: false,
   whatsappEnabled: true,
   whatsappNumber: businessContact.whatsapp,
   whatsappMessage: businessContact.whatsappMessage,

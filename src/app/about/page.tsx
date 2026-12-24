@@ -70,12 +70,6 @@ export default async function AboutPage() {
       href: getResolvedMapsDirectionsUrl(settings),
       external: true,
     },
-    {
-      label: "GitHub Repository",
-      value: settings.githubUrl || COMPANY_CONFIG.github,
-      href: settings.githubUrl || COMPANY_CONFIG.github,
-      external: true,
-    },
   ];
 
   return (

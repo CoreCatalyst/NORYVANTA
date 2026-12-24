@@ -76,7 +76,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformMeta[] = [
     description: "Developer projects and repositories",
     urlField: "githubUrl",
     enabledField: "githubEnabled",
-    placeholder: "https://github.com/CoreCatalyst/NORYVANTA",
+    placeholder: "https://github.com/...",
   },
 ] as const;
 
@@ -85,8 +85,7 @@ export const DEFAULT_WHATSAPP_MESSAGE =
 
 /**
  * Centralized default configuration.
- * Only GitHub is supplied as an actual company repository URL.
- * All other social accounts remain intentionally empty and hidden until verified & configured.
+ * All social accounts remain intentionally empty and hidden until verified & configured by an administrator.
  */
 export const socialLinks: Record<SocialPlatformKey, string> = {
   linkedin: "",
@@ -94,7 +93,7 @@ export const socialLinks: Record<SocialPlatformKey, string> = {
   instagram: "",
   facebook: "",
   x: "",
-  github: COMPANY_CONFIG.github,
+  github: "",
 };
 
 export const businessContact = {

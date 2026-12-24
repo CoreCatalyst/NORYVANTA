@@ -193,7 +193,7 @@ export const siteSettingsSchema = z.object({
   instagramEnabled: z.boolean().default(false),
   facebookEnabled: z.boolean().default(false),
   twitterEnabled: z.boolean().default(false),
-  githubEnabled: z.boolean().default(true),
+  githubEnabled: z.boolean().default(false),
   whatsappEnabled: z.boolean().default(true),
   whatsappNumber: z
     .string()
