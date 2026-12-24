@@ -1,0 +1,417 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  CLIENT
+}
+
+enum TenderStatus {
+  OPEN
+  CLOSING_SOON
+  CLOSED
+  ARCHIVED
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  IN_DISCUSSION
+  PROPOSAL_SENT
+  WON
+  LOST
+}
+
+enum InquiryType {
+  CONTACT
+  PROJECT_QUOTE
+  WEB_MOBILE
+  AI_SAAS
+  DATA_ANALYTICS
+  TENDER_ALERT
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  HYBRID
+}
+
+enum ApplicationStatus {
+  RECEIVED
+  SHORTLISTED
+  INTERVIEWING
+  REJECTED
+  HIRED
+}
+
+enum ArticleCategory {
+  AI_TRENDS
+  SOFTWARE_DEVELOPMENT
+  TECHNOLOGY_INNOVATION
+  DIGITAL_TRANSFORMATION
+  BUSINESS_AUTOMATION
+  TUTORIAL
+  CASE_STUDY
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         UserRole  @default(CLIENT)
+  companyName  String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  clientProjects ClientProject[]
+  supportTickets SupportTicket[]
+  articles       Article[]
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model UploadedFile {
+  id           String   @id @default(cuid())
+  originalName String
+  storageKey   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  category     String // "resume" | "inquiry" | "tender" | "company_profile" | "client_doc"
+  isPublic     Boolean  @default(false)
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  tenderDocs      TenderDocument[]
+  applications    JobApplication[]
+  inquiries       Inquiry[]
+  companyProfiles CompanyProfileAsset[]
+  clientDocs      ClientDocument[]
+
+  @@index([category])
+}
+
+model SiteSetting {
+  id                    String   @id @default("default")
+  brandName             String   @default("NORYVANTA")
+  companyName           String   @default("Noryvanta Global Solutions")
+  tagline               String   @default("Innovating Today. Empowering Tomorrow.")
+  legalCompanyName      String   @default("Noryvanta Global Solutions")
+  cin                   String   @default("U63122ME2026PTC477432")
+  gstin                 String   @default("27AAMCN2607B1ZQ")
+  registeredAddress     String   @default("Plot No. 32, New Subhedar Road, Ayodhya Nagar, Nagpur - 440024, Maharashtra, India")
+  officialEmail         String   @default("support@noryvantaglobal.com")
+  businessPhone         String   @default("+91 7507897697")
+  incorporationDate     String   @default("")
+  legalVerified         Boolean  @default(true)
+  googleMapsEmbedUrl    String   @default("")
+  gaMeasurementId       String   @default("")
+  seoTitle              String   @default("NORYVANTA Global Solutions")
+  seoDescription        String   @default("Technology, Software Development, AI, SaaS, Web and Mobile Application Development and Data Analytics.")
+  seoKeywords           String   @default("NORYVANTA, Noryvanta Global Solutions, IT consulting, software development, AI, SaaS, web application development, mobile application development, data analytics, Nagpur, India")
+  linkedinUrl           String   @default("")
+  twitterUrl            String   @default("")
+  githubUrl             String   @default("https://github.com/CoreCatalyst/NORYVANTA")
+  youtubeUrl            String   @default("")
+  updatedAt             DateTime @updatedAt
+}
+
+model CompanyProfileAsset {
+  id          String       @id @default(cuid())
+  title       String
+  version     String
+  description String?
+  fileId      String
+  file        UploadedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  isActive    Boolean      @default(true)
+  publishedAt DateTime     @default(now())
+  createdAt   DateTime     @default(now())
+}
+
+model Service {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  title            String
+  shortDescription String
+  fullDescription  String
+  iconName         String
+  category         String
+  capabilities     String[]
+  deliverables     String[]
+  sortOrder        Int      @default(0)
+  isFeatured       Boolean  @default(true)
+  isPublished      Boolean  @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}
+
+model GovernmentTender {
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  title           String
+  department      String
+  referenceNumber String       @unique
+  state           String
+  location        String
+  category        String
+  summary         String
+  description     String
+  eligibility     String?
+  estimatedValue  String?
+  publishedDate   DateTime
+  closingDate     DateTime
+  officialUrl     String
+  status          TenderStatus @default(OPEN)
+  isVerified      Boolean      @default(false)
+  isDemo          Boolean      @default(true)
+  isPublished     Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  documents TenderDocument[]
+  updates   TenderUpdate[]
+
+  @@index([status, isPublished])
+  @@index([state, category])
+  @@index([closingDate])
+}
+
+model TenderDocument {
+  id        String           @id @default(cuid())
+  tenderId  String
+  tender    GovernmentTender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  title     String
+  fileId    String
+  file      UploadedFile     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+}
+
+model TenderUpdate {
+  id        String           @id @default(cuid())
+  tenderId  String
+  tender    GovernmentTender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  title     String
+  note      String
+  createdAt DateTime         @default(now())
+}
+
+model Article {
+  id             String          @id @default(cuid())
+  slug           String          @unique
+  title          String
+  excerpt        String
+  content        String
+  category       ArticleCategory
+  tags           String[]
+  readTimeMins   Int             @default(5)
+  status         PublishStatus   @default(PUBLISHED)
+  isDemo         Boolean         @default(true)
+  authorId       String?
+  author         User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorLabel    String          @default("Noryvanta Editorial Team")
+  publishedAt    DateTime?
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([status, category])
+  @@index([publishedAt])
+}
+
+model JobPosting {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  title          String
+  department     String
+  location       String
+  employmentType EmploymentType @default(FULL_TIME)
+  experience     String
+  description    String
+  responsibilities String[]
+  requiredSkills String[]
+  isActive       Boolean        @default(true)
+  isDemo         Boolean        @default(true)
+  closingDate    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  applications JobApplication[]
+
+  @@index([isActive])
+}
+
+model JobApplication {
+  id           String            @id @default(cuid())
+  jobId        String
+  job          JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  fullName     String
+  email        String
+  phone        String
+  location     String?
+  portfolioUrl String?
+  experienceYrs String?
+  coverNote    String
+  resumeFileId String?
+  resumeFile   UploadedFile?     @relation(fields: [resumeFileId], references: [id], onDelete: SetNull)
+  status       ApplicationStatus @default(RECEIVED)
+  internalNotes String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([jobId, status])
+}
+
+model Inquiry {
+  id              String        @id @default(cuid())
+  inquiryType     InquiryType   @default(CONTACT)
+  fullName        String
+  email           String
+  phone           String?
+  company         String?
+  subject         String
+  message         String
+  category        String?
+  projectName     String?
+  businessType    String?
+  serviceRequired String?
+  estimatedBudget String?
+  timeline        String?
+  attachmentId    String?
+  attachment      UploadedFile? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  status          InquiryStatus @default(NEW)
+  internalNotes   String?
+  sourcePath      String?
+  ipHash          String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, inquiryType])
+  @@index([createdAt])
+}
+
+model LegalPolicy {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  summary       String
+  content       String
+  sortOrder     Int      @default(0)
+  lastReviewed  String   @default("Pending Legal Review")
+  isPublished   Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+}
+
+model NewsletterSubscriber {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  consentAccepted   Boolean   @default(true)
+  verified          Boolean   @default(false)
+  verificationToken String?   @unique
+  unsubscribeToken  String    @unique
+  unsubscribedAt    DateTime?
+  subscribedAt      DateTime  @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail String
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType])
+}
+
+// Future-ready Client Portal tables
+model ClientProject {
+  id          String           @id @default(cuid())
+  clientId    String
+  client      User             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  code        String           @unique
+  title       String
+  status      String           @default("In Discovery")
+  progressPct Int              @default(15)
+  summary     String
+  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime         @default(now())
+
+  documents ClientDocument[]
+  updates   ClientProjectUpdate[]
+}
+
+model ClientDocument {
+  id        String        @id @default(cuid())
+  projectId String
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  fileId    String
+  file      UploadedFile  @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+}
+
+model ClientProjectUpdate {
+  id        String        @id @default(cuid())
+  projectId String
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  createdAt DateTime      @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  subject   String
+  message   String
+  priority  String   @default("Normal")
+  status    String   @default("Open")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

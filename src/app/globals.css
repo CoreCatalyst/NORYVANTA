@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-navy: #123653;
+  --color-navy-dark: #0D2940;
+  --color-teal: #1597A8;
+  --color-teal-accessible: #0E7886;
+  --color-sky: #36B7D5;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F5F8FA;
+  --color-ink: #172D42;
+  --color-muted: #52606F;
+  --color-muted-light: #6B7785;
+  --color-border-silver: #E5EAF0;
+
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), "Manrope", var(--font-inter), ui-sans-serif, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(18, 54, 83, 0.04), 0 8px 24px -12px rgba(18, 54, 83, 0.08);
+  --shadow-card-hover: 0 2px 6px rgba(18, 54, 83, 0.06), 0 16px 32px -14px rgba(18, 54, 83, 0.14);
+  --shadow-nav: 0 1px 0 rgba(229, 234, 240, 0.9), 0 8px 20px -16px rgba(18, 54, 83, 0.12);
+}
+
+:root {
+  color-scheme: light;
+  --radius-card: 14px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: #FFFFFF;
+  color: #172D42;
+  font-family: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-manrope), "Manrope", var(--font-inter), ui-sans-serif, sans-serif;
+  color: #123653;
+  letter-spacing: -0.02em;
+}
+
+/* Subtle architectural grid backdrop for light hero/section accents */
+.bg-architectural-grid {
+  background-image:
+    linear-gradient(to right, rgba(229, 234, 240, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 234, 240, 0.55) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Accessible focus outlines across the entire app */
+*:focus-visible {
+  outline: 2px solid #0E7886;
+  outline-offset: 2px;
+}
+
+/* Prose styling for Markdown Insights & Legal Policies */
+.prose-noryvanta h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  color: #123653;
+}
+.prose-noryvanta h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: #172D42;
+}
+.prose-noryvanta p {
+  line-height: 1.75;
+  color: #172D42;
+  margin-bottom: 1rem;
+}
+.prose-noryvanta ul,
+.prose-noryvanta ol {
+  margin: 0.75rem 0 1.25rem 1.5rem;
+  color: #172D42;
+}
+.prose-noryvanta ul {
+  list-style-type: disc;
+}
+.prose-noryvanta ol {
+  list-style-type: decimal;
+}
+.prose-noryvanta li {
+  margin-bottom: 0.45rem;
+  line-height: 1.65;
+}
+.prose-noryvanta blockquote {
+  border-left: 3px solid #1597A8;
+  background: #F5F8FA;
+  padding: 0.85rem 1.1rem;
+  border-radius: 0 10px 10px 0;
+  margin: 1.25rem 0;
+  color: #172D42;
+}
+.prose-noryvanta code {
+  background: #F5F8FA;
+  border: 1px solid #E5EAF0;
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.875em;
+}
+.prose-noryvanta a {
+  color: #0E7886;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
