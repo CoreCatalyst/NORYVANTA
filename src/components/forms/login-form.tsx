@@ -48,7 +48,18 @@ export function LoginForm({
       }
 
       if (mode === "admin") {
-        if (!["SUPER_ADMIN", "ADMIN", "EDITOR"].includes(data.user?.role)) {
+        const staffRoles = [
+          "SUPER_ADMIN",
+          "DIRECTOR",
+          "ADMIN",
+          "TENDER_MANAGER",
+          "TENDER_EXECUTIVE",
+          "FINANCE_MANAGER",
+          "DOCUMENT_MANAGER",
+          "EDITOR",
+          "VIEWER",
+        ];
+        if (!staffRoles.includes(data.user?.role)) {
           await fetch("/api/auth/logout", { method: "POST" });
           setError("This account does not have administrative access.");
           return;

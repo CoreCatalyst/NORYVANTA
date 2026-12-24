@@ -13,6 +13,7 @@ import {
   validateFileMagicBytes,
   verifyCsrfOrigin,
 } from "@/lib/security";
+import { encryptVaultBuffer, scanBufferForMalware } from "@/lib/tender-engine";
 
 const ALLOWED_CATEGORIES = new Set([
   "resume",
@@ -20,6 +21,8 @@ const ALLOWED_CATEGORIES = new Set([
   "tender",
   "company_profile",
   "client_doc",
+  "vault",
+  "rfp",
 ]);
 
 export async function POST(req: NextRequest) {
@@ -46,7 +49,9 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await getCurrentUser();
-    const requiresStaff = ["tender", "company_profile", "client_doc"].includes(categoryRaw);
+    const requiresStaff = ["tender", "company_profile", "client_doc", "vault", "rfp"].includes(
+      categoryRaw
+    );
     if (requiresStaff && (!user || !isStaffRole(user.role))) {
       return NextResponse.json({ error: "Unauthorized upload category." }, { status: 403 });
     }
@@ -78,10 +83,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    if (!validateFileMagicBytes(buffer, file.type)) {
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    if (!validateFileMagicBytes(rawBuffer, file.type)) {
       return NextResponse.json(
         { error: "File contents failed integrity validation." },
+        { status: 400 }
+      );
+    }
+
+    const scanResult = await scanBufferForMalware(rawBuffer);
+    if (scanResult.status === "infected") {
+      return NextResponse.json(
+        { error: "File rejected by malware scanner." },
         { status: 400 }
       );
     }
@@ -89,13 +102,18 @@ export async function POST(req: NextRequest) {
     const storageDir = getUploadStorageDir();
     await fs.mkdir(storageDir, { recursive: true });
 
+    const { buffer: finalBuffer, encrypted } =
+      categoryRaw === "vault"
+        ? encryptVaultBuffer(rawBuffer)
+        : { buffer: rawBuffer, encrypted: false };
+
     const storageKey = `${crypto.randomUUID()}${ext}`;
     const targetPath = path.resolve(storageDir, storageKey);
     if (!targetPath.startsWith(storageDir + path.sep)) {
       return NextResponse.json({ error: "Invalid storage path." }, { status: 400 });
     }
 
-    await fs.writeFile(targetPath, buffer);
+    await fs.writeFile(targetPath, finalBuffer);
 
     const record = await prisma.uploadedFile.create({
       data: {
@@ -104,7 +122,9 @@ export async function POST(req: NextRequest) {
         mimeType: file.type,
         sizeBytes: file.size,
         category: categoryRaw,
-        isPublic: categoryRaw === "tender" || categoryRaw === "company_profile",
+        isPublic: categoryRaw === "tender" || categoryRaw === "company_profile" || categoryRaw === "rfp",
+        isEncrypted: encrypted,
+        scanStatus: scanResult.status,
         uploadedById: user?.id ?? null,
       },
       select: {
@@ -112,6 +132,8 @@ export async function POST(req: NextRequest) {
         originalName: true,
         sizeBytes: true,
         mimeType: true,
+        isEncrypted: true,
+        scanStatus: true,
       },
     });
 

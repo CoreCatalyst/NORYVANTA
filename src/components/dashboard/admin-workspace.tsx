@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Bar,
   BarChart,
@@ -404,6 +405,12 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                 {toast.text}
               </span>
             )}
+            <Button asChild variant="teal" size="sm">
+              <Link href="/admin/tender-ops">
+                <Gavel className="h-3.5 w-3.5" aria-hidden="true" />
+                Tender Participation Ops
+              </Link>
+            </Button>
             <LogoutButton redirectTo="/admin/login" />
           </div>
         </div>

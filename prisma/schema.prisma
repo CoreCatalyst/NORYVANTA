@@ -9,9 +9,110 @@ datasource db {
 
 enum UserRole {
   SUPER_ADMIN
+  DIRECTOR
   ADMIN
+  TENDER_MANAGER
+  TENDER_EXECUTIVE
+  FINANCE_MANAGER
+  DOCUMENT_MANAGER
+  VIEWER
   EDITOR
   CLIENT
+}
+
+enum TenderPipelineStage {
+  NEW_OPPORTUNITY
+  UNDER_REVIEW
+  ELIGIBILITY_CHECKING
+  BID_APPROVED
+  DOCUMENTS_PREPARATION
+  TECHNICAL_BID_READY
+  FINANCIAL_BID_READY
+  SUBMITTED
+  TECHNICAL_EVALUATION
+  FINANCIAL_EVALUATION
+  WON
+  LOST
+  CANCELLED
+}
+
+enum TenderSourceType {
+  CENTRAL_GOVT
+  STATE_GOVT
+  MAHARASHTRA_GOVT
+  MUNICIPAL_CORP
+  GOVT_DEPARTMENT
+  PSU
+  GOVT_INSTITUTION
+  EDUCATIONAL_INSTITUTION
+  OTHER
+}
+
+enum EligibilityResult {
+  ELIGIBLE
+  POTENTIALLY_ELIGIBLE
+  NOT_ELIGIBLE
+  INFORMATION_REQUIRED
+}
+
+enum BidDecision {
+  PROCEED
+  REVIEW_REQUIRED
+  DO_NOT_BID
+}
+
+enum ChecklistSection {
+  TECHNICAL_BID
+  FINANCIAL_BID
+  SUPPORTING_DOCS
+  ELIGIBILITY_DOCS
+  DECLARATIONS
+  MANAGEMENT_APPROVAL
+}
+
+enum VaultDocCategory {
+  CERTIFICATE_OF_INCORPORATION
+  COMPANY_PAN
+  GST_CERTIFICATE
+  COMPANY_PROFILE
+  UDYAM_REGISTRATION
+  DPIIT_CERTIFICATE
+  BANK_DETAILS
+  CANCELLED_CHEQUE
+  AUDITED_FINANCIALS
+  ITR_DOCUMENTS
+  WORK_EXPERIENCE
+  TECHNICAL_CERTIFICATIONS
+  DIRECTOR_DETAILS
+  AUTHORIZATION_LETTERS
+  DSC_SUPPORTING
+  TENDER_SPECIFIC
+}
+
+enum VaultDocStatus {
+  PENDING_REVIEW
+  ACTIVE
+  EXPIRING_SOON
+  EXPIRED
+  ARCHIVED
+}
+
+enum NotificationType {
+  CLOSING_DATE
+  PRE_BID_MEETING
+  DOCUMENT_EXPIRY
+  EMD_PAYMENT
+  TECH_BID_DEADLINE
+  FIN_BID_DEADLINE
+  GENERAL
+}
+
+enum ProcurementStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  AWARDED
+  CANCELLED
 }
 
 enum TenderStatus {
@@ -112,8 +213,10 @@ model UploadedFile {
   storageKey   String   @unique
   mimeType     String
   sizeBytes    Int
-  category     String // "resume" | "inquiry" | "tender" | "company_profile" | "client_doc"
+  category     String // "resume" | "inquiry" | "tender" | "company_profile" | "client_doc" | "vault" | "rfp"
   isPublic     Boolean  @default(false)
+  isEncrypted  Boolean  @default(false)
+  scanStatus   String   @default("unconfigured") // "clean" | "infected" | "unconfigured"
   uploadedById String?
   createdAt    DateTime @default(now())
 
@@ -122,6 +225,9 @@ model UploadedFile {
   inquiries       Inquiry[]
   companyProfiles CompanyProfileAsset[]
   clientDocs      ClientDocument[]
+  vaultDocuments  VaultDocument[]
+  checklistFiles  TenderChecklistItem[]
+  procurementDocs ProcurementNotice[]
 
   @@index([category])
 }
@@ -185,32 +291,69 @@ model Service {
 }
 
 model GovernmentTender {
-  id              String       @id @default(cuid())
-  slug            String       @unique
-  title           String
-  department      String
-  referenceNumber String       @unique
-  state           String
-  location        String
-  category        String
-  summary         String
-  description     String
-  eligibility     String?
-  estimatedValue  String?
-  publishedDate   DateTime
-  closingDate     DateTime
-  officialUrl     String
-  status          TenderStatus @default(OPEN)
-  isVerified      Boolean      @default(false)
-  isDemo          Boolean      @default(true)
-  isPublished     Boolean      @default(false)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  id                    String              @id @default(cuid())
+  slug                  String              @unique
+  title                 String
+  department            String
+  referenceNumber       String              @unique
+  state                 String
+  city                  String?
+  location              String
+  sourcePlatform        String?
+  sourceType            TenderSourceType    @default(OTHER)
+  category              String
+  summary               String
+  description           String
+  eligibility           String?
+  estimatedValue        String?
+  estimatedValueNumeric Decimal?            @db.Decimal(15, 2)
+  tenderFee             String?
+  emdAmount             Decimal?            @db.Decimal(15, 2)
+  emdStatus             String?             @default("Not Paid")
+  publishedDate         DateTime
+  closingDate           DateTime
+  preBidDate            DateTime?
+  techBidDeadline       DateTime?
+  finBidDeadline        DateTime?
+  officialUrl           String
+  status                TenderStatus        @default(OPEN)
+  pipelineStage         TenderPipelineStage @default(NEW_OPPORTUNITY)
+  eligibilityStatus     EligibilityResult   @default(INFORMATION_REQUIRED)
+  eligibilityNotes      String?
+  requiredTurnoverInr   Decimal?            @db.Decimal(15, 2)
+  requiredMinYears      Int?
+  requiresGst           Boolean             @default(true)
+  requiresPan           Boolean             @default(true)
+  requiresUdyam         Boolean             @default(false)
+  requiresDpiit         Boolean             @default(false)
+  requiredCertifications String[]           @default([])
+  requiredGeography     String?
+  bidDecision           BidDecision?
+  decisionScore         Int?
+  decisionReason        String?
+  approvedById          String?
+  approvedAt            DateTime?
+  submissionPortal      String?
+  submissionRef         String?
+  submittedAt           DateTime?
+  bidValueNumeric       Decimal?            @db.Decimal(15, 2)
+  awardedValueNumeric   Decimal?            @db.Decimal(15, 2)
+  resultSummary         String?
+  remarks               String?
+  isVerified            Boolean             @default(false)
+  isDemo                Boolean             @default(true)
+  isPublished           Boolean             @default(false)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
-  documents TenderDocument[]
-  updates   TenderUpdate[]
+  documents      TenderDocument[]
+  updates        TenderUpdate[]
+  evaluations    TenderBidEvaluation[]
+  checklistItems TenderChecklistItem[]
+  notifications  TenderNotification[]
 
   @@index([status, isPublished])
+  @@index([pipelineStage])
   @@index([state, category])
   @@index([closingDate])
 }
@@ -414,4 +557,160 @@ model SupportTicket {
   status    String   @default("Open")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ============================================================
+// Part 4: Internal Government Tender Participation Modules
+// ============================================================
+
+model CompanyEligibilityProfile {
+  id                 String   @id @default("default")
+  isIncorporated     Boolean  @default(false)
+  incorporationDate  String?
+  companyAgeYears    Int?
+  annualTurnoverInr  Decimal? @db.Decimal(15, 2)
+  netWorthInr        Decimal? @db.Decimal(15, 2)
+  yearsExperience    Int?
+  similarWorksCount  Int?
+  hasGst             Boolean  @default(true)
+  hasPan             Boolean  @default(false)
+  hasUdyam           Boolean  @default(false)
+  hasDpiit           Boolean  @default(false)
+  certifications     String[] @default([])
+  operatingStates    String[] @default(["Maharashtra"])
+  profileVerified    Boolean  @default(false)
+  verificationNotes  String?
+  updatedAt          DateTime @updatedAt
+}
+
+model TenderBidEvaluation {
+  id                   String           @id @default(cuid())
+  tenderId             String
+  tender               GovernmentTender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  eligibilityScore     Int
+  projectFeasibility   Int
+  technicalReadiness   Int
+  financialFeasibility Int
+  competitionLevel     Int
+  submissionTimeScore  Int
+  resourceAvailability Int
+  businessOpportunity  Int
+  weightedScore        Int
+  recommendation       BidDecision
+  rationale            String
+  evaluatorEmail       String
+  managementStatus     String           @default("Pending Approval") // "Pending Approval" | "Approved" | "Rejected"
+  approvedByEmail      String?
+  approvedAt           DateTime?
+  createdAt            DateTime         @default(now())
+
+  @@index([tenderId])
+}
+
+model TenderChecklistItem {
+  id           String           @id @default(cuid())
+  tenderId     String
+  tender       GovernmentTender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  section      ChecklistSection
+  label        String
+  templateType String?
+  completed    Boolean          @default(false)
+  notes        String?
+  fileId       String?
+  file         UploadedFile?    @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  updatedAt    DateTime         @updatedAt
+  createdAt    DateTime         @default(now())
+
+  @@index([tenderId, section])
+}
+
+model VaultDocument {
+  id             String           @id @default(cuid())
+  title          String
+  category       VaultDocCategory
+  version        String           @default("v1.0")
+  status         VaultDocStatus   @default(PENDING_REVIEW)
+  isConfidential Boolean          @default(true)
+  expiresAt      DateTime?
+  referenceNote  String?
+  accessRoles    String[]         @default(["SUPER_ADMIN", "DIRECTOR", "ADMIN", "TENDER_MANAGER", "FINANCE_MANAGER", "DOCUMENT_MANAGER"])
+  fileId         String
+  file           UploadedFile     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  uploadedBy     String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([category, status])
+  @@index([expiresAt])
+}
+
+model TenderNotification {
+  id          String            @id @default(cuid())
+  tenderId    String?
+  tender      GovernmentTender? @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  type        NotificationType  @default(GENERAL)
+  title       String
+  message     String
+  dueDate     DateTime?
+  isRead      Boolean           @default(false)
+  emailStatus String            @default("PENDING_SMTP") // "PENDING_SMTP" | "SENT" | "SKIPPED"
+  createdAt   DateTime          @default(now())
+
+  @@index([isRead, dueDate])
+}
+
+// ============================================================
+// Part 5: Separate NORYVANTA Private Procurement / RFP Module
+// (Strictly segregated from Government Tenders)
+// ============================================================
+
+model ProcurementNotice {
+  id              String            @id @default(cuid())
+  slug            String            @unique
+  referenceCode   String            @unique
+  title           String
+  category        String
+  summary         String
+  specification   String
+  budgetRange     String?
+  closingDate     DateTime?
+  status          ProcurementStatus @default(OPEN)
+  specFileId      String?
+  specFile        UploadedFile?     @relation(fields: [specFileId], references: [id], onDelete: SetNull)
+  isPublished     Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  inquiries VendorInquiry[]
+
+  @@index([status, isPublished])
+}
+
+model VendorInquiry {
+  id          String            @id @default(cuid())
+  noticeId    String
+  notice      ProcurementNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  companyName String
+  contactName String
+  email       String
+  phone       String?
+  gstin       String?
+  proposalMsg String
+  status      String            @default("Received") // "Received" | "Under Review" | "Shortlisted" | "Declined"
+  createdAt   DateTime          @default(now())
+
+  @@index([noticeId])
+}
+
+model Vendor {
+  id          String   @id @default(cuid())
+  companyName String
+  contactName String
+  email       String   @unique
+  phone       String?
+  category    String
+  gstin       String?
+  city        String?
+  status      String   @default("Pending Review")
+  createdAt   DateTime @default(now())
 }

@@ -2,8 +2,10 @@ import fs from "fs/promises";
 import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, isStaffRole } from "@/lib/auth";
+import { getCurrentUser, isStaffRole, recordAuditLog } from "@/lib/auth";
 import { getUploadStorageDir } from "@/lib/security";
+import { hasPermission } from "@/lib/permissions";
+import { decryptVaultBuffer } from "@/lib/tender-engine";
 
 export async function GET(
   _req: NextRequest,
@@ -16,12 +18,27 @@ export async function GET(
       return NextResponse.json({ error: "File not found." }, { status: 404 });
     }
 
-    if (!file.isPublic) {
+    if (!file.isPublic || file.category === "vault") {
       const user = await getCurrentUser();
       if (!user) {
         return NextResponse.json({ error: "Authentication required." }, { status: 401 });
       }
-      if (!isStaffRole(user.role)) {
+      if (file.category === "vault") {
+        if (!hasPermission(user.role, "download_vault_doc")) {
+          return NextResponse.json({ error: "Vault download permission denied." }, { status: 403 });
+        }
+        const vaultRec = await prisma.vaultDocument.findFirst({ where: { fileId: file.id } });
+        if (vaultRec && vaultRec.accessRoles.length > 0 && !vaultRec.accessRoles.includes(user.role)) {
+          return NextResponse.json({ error: "Your role cannot access this confidential document." }, { status: 403 });
+        }
+        await recordAuditLog({
+          actorId: user.id,
+          actorEmail: user.email,
+          action: "VAULT_DOCUMENT_DOWNLOADED",
+          entityType: "VaultDocument",
+          entityId: vaultRec?.id || file.id,
+        });
+      } else if (!isStaffRole(user.role)) {
         // Clients may only access documents attached to their own projects
         const allowed = await prisma.clientDocument.findFirst({
           where: { fileId: file.id, project: { clientId: user.id } },
@@ -38,15 +55,16 @@ export async function GET(
       return NextResponse.json({ error: "Invalid file reference." }, { status: 400 });
     }
 
-    const bytes = await fs.readFile(targetPath);
-    return new NextResponse(bytes, {
+    const rawBytes = await fs.readFile(targetPath);
+    const bytes = file.isEncrypted ? decryptVaultBuffer(rawBytes) : rawBytes;
+    return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
         "Content-Type": file.mimeType,
         "Content-Length": String(bytes.byteLength),
         "Content-Disposition": `attachment; filename="${file.originalName}"`,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": file.isPublic ? "public, max-age=3600" : "private, no-store",
+        "Cache-Control": file.isPublic && file.category !== "vault" ? "public, max-age=3600" : "private, no-store",
       },
     });
   } catch {

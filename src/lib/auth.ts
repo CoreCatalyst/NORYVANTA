@@ -2,6 +2,12 @@ import { cookies } from "next/headers";
 import type { UserRole, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { generateSecureToken, hashToken } from "@/lib/security";
+import {
+  hasPermission,
+  isManagementOrAdminRole,
+  isStaffUserRole,
+  type AppPermission,
+} from "@/lib/permissions";
 
 export const SESSION_COOKIE_NAME = "noryvanta_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
@@ -113,11 +119,11 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 }
 
 export function isStaffRole(role: UserRole): boolean {
-  return role === "SUPER_ADMIN" || role === "ADMIN" || role === "EDITOR";
+  return isStaffUserRole(role);
 }
 
 export function isAdminRole(role: UserRole): boolean {
-  return role === "SUPER_ADMIN" || role === "ADMIN";
+  return isManagementOrAdminRole(role);
 }
 
 export async function requireStaff(): Promise<AuthUser | null> {
@@ -129,6 +135,12 @@ export async function requireStaff(): Promise<AuthUser | null> {
 export async function requireAdmin(): Promise<AuthUser | null> {
   const user = await getCurrentUser();
   if (!user || !isAdminRole(user.role)) return null;
+  return user;
+}
+
+export async function requirePermission(permission: AppPermission): Promise<AuthUser | null> {
+  const user = await getCurrentUser();
+  if (!user || !hasPermission(user.role, permission)) return null;
   return user;
 }
 
