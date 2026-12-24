@@ -31,7 +31,10 @@ import {
   getPublishedArticles,
   getPublishedServices,
   getPublishedTenders,
+  getSiteSettings,
 } from "@/lib/data";
+import { SocialLinks } from "@/components/shared/social-links";
+import { getActiveSocialProfiles } from "@/lib/social-config";
 import { formatDate, humanizeEnum } from "@/lib/utils";
 
 const TECH_CAPABILITIES = [
@@ -118,11 +121,13 @@ const PROCESS_STEPS = [
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [services, { tenders }, articles] = await Promise.all([
+  const [services, { tenders }, articles, settings] = await Promise.all([
     getPublishedServices(),
     getPublishedTenders(),
     getPublishedArticles(),
+    getSiteSettings(),
   ]);
+  const socialProfiles = getActiveSocialProfiles(settings);
 
   return (
     <>
@@ -496,6 +501,23 @@ export default async function HomePage() {
           </FadeIn>
         </div>
       </section>
+
+      {/* Subtle Social Connection Strip near footer */}
+      {socialProfiles.length > 0 && (
+        <section className="bg-white border-t border-[#E5EAF0] py-10">
+          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#0E7886]">
+                Connect With {settings.brandName}
+              </p>
+              <p className="text-sm text-[#52606F] mt-1">
+                Follow official engineering repositories and company updates.
+              </p>
+            </div>
+            <SocialLinks profiles={socialProfiles} variant="pill" />
+          </div>
+        </section>
+      )}
     </>
   );
 }

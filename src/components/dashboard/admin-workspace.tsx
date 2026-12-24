@@ -25,6 +25,7 @@ import {
   Loader2,
   Plus,
   Settings,
+  Share2,
   ShieldCheck,
   Trash2,
   Upload,
@@ -39,6 +40,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { LogoutButton } from "@/components/shared/logout-button";
 import { formatBytes, formatDate, humanizeEnum } from "@/lib/utils";
 import type { SiteSettingsDTO } from "@/lib/data";
+import { SocialLinks, SocialPlatformIcon } from "@/components/shared/social-links";
+import {
+  SOCIAL_PLATFORMS,
+  buildWhatsAppUrl,
+  getActiveSocialProfiles,
+  isValidHttpsUrl,
+} from "@/lib/social-config";
 
 export interface AdminBootstrapData {
   user: { id: string; email: string; name: string; role: string };
@@ -174,6 +182,7 @@ type TabKey =
   | "services"
   | "policies"
   | "profile"
+  | "social"
   | "settings"
   | "audit";
 
@@ -186,6 +195,7 @@ const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ className?
   { key: "services", label: "Services", icon: Wrench },
   { key: "policies", label: "Policies", icon: ShieldCheck },
   { key: "profile", label: "Company PDF", icon: FileText },
+  { key: "social", label: "Social Media", icon: Share2 },
   { key: "settings", label: "Settings & SEO", icon: Settings },
   { key: "audit", label: "Audit Logs", icon: History },
 ];
@@ -975,6 +985,198 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
           </div>
         )}
 
+        {/* TAB: SOCIAL MEDIA SETTINGS */}
+        {tab === "social" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#123653]">Social Media Profiles</h2>
+                  <p className="text-xs text-[#52606F] mt-0.5">
+                    Only HTTPS URLs are accepted. Unconfigured or disabled platforms remain strictly hidden on the public website.
+                  </p>
+                </div>
+                <Badge variant="teal">
+                  {getActiveSocialProfiles(settingsForm).length} active on site
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {SOCIAL_PLATFORMS.map((platform) => {
+                  const rawUrl = String(settingsForm[platform.urlField] ?? "");
+                  const enabled = Boolean(settingsForm[platform.enabledField]);
+                  const hasUrl = rawUrl.trim().length > 0;
+                  const validUrl = !hasUrl || isValidHttpsUrl(rawUrl);
+
+                  return (
+                    <div
+                      key={platform.key}
+                      className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA]/60 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5EAF0] bg-white text-[#123653]">
+                            <SocialPlatformIcon platform={platform.key} className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-bold text-[#123653]">{platform.label}</p>
+                            <p className="text-[11px] text-[#52606F]">{platform.description}</p>
+                          </div>
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#123653] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                [platform.enabledField]: e.target.checked,
+                              })
+                            }
+                            className="h-4 w-4 accent-[#123653]"
+                          />
+                          Enabled
+                        </label>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Input
+                          type="url"
+                          placeholder={platform.placeholder}
+                          value={rawUrl}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              [platform.urlField]: e.target.value,
+                            })
+                          }
+                        />
+                        {!validUrl ? (
+                          <p className="text-[11px] font-medium text-red-700">
+                            Enter a valid https:// URL before saving.
+                          </p>
+                        ) : !hasUrl ? (
+                          <p className="text-[11px] text-[#52606F]">Hidden until a verified HTTPS URL is added.</p>
+                        ) : !enabled ? (
+                          <p className="text-[11px] text-amber-800">Disabled — icon hidden from visitors.</p>
+                        ) : (
+                          <p className="text-[11px] text-emerald-800 font-medium">Visible in footer, homepage strip, and contact page.</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Live preview */}
+              <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#123653]">
+                  Live Icon Preview (Connect With NORYVANTA)
+                </p>
+                {getActiveSocialProfiles(settingsForm).length > 0 ? (
+                  <SocialLinks profiles={getActiveSocialProfiles(settingsForm)} variant="icon" />
+                ) : (
+                  <p className="text-xs text-[#52606F]">No social icons are currently enabled with valid HTTPS URLs.</p>
+                )}
+              </div>
+            </div>
+
+            {/* WhatsApp Business & Google Maps Settings */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-[#123653]">WhatsApp Business Contact</h3>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#123653] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.whatsappEnabled}
+                      onChange={(e) =>
+                        setSettingsForm({ ...settingsForm, whatsappEnabled: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-[#123653]"
+                    />
+                    Show Floating Button
+                  </label>
+                </div>
+                <div className="space-y-1">
+                  <Label>International Phone Number</Label>
+                  <Input
+                    value={settingsForm.whatsappNumber}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })}
+                    placeholder="+91 7507897697"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Pre-Filled Greeting Message</Label>
+                  <Textarea
+                    value={settingsForm.whatsappMessage}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, whatsappMessage: e.target.value })}
+                    className="min-h-[80px]"
+                  />
+                </div>
+                {buildWhatsAppUrl(settingsForm.whatsappNumber, settingsForm.whatsappMessage) && (
+                  <a
+                    href={buildWhatsAppUrl(settingsForm.whatsappNumber, settingsForm.whatsappMessage)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs font-semibold text-[#0E7886] hover:underline"
+                  >
+                    Test WhatsApp click-to-chat link →
+                  </a>
+                )}
+                <p className="text-[11px] text-[#52606F]">
+                  Note: Confirm this number is active on WhatsApp Business before launching live campaigns.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">
+                <h3 className="text-base font-bold text-[#123653]">Google Maps Directions Link</h3>
+                <div className="space-y-1">
+                  <Label>Directions URL (https://)</Label>
+                  <Input
+                    type="url"
+                    value={settingsForm.googleMapsDirectionsUrl}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, googleMapsDirectionsUrl: e.target.value })
+                    }
+                    placeholder="https://www.google.com/maps/dir/?api=1&destination=..."
+                  />
+                  {settingsForm.googleMapsDirectionsUrl.trim() &&
+                    !isValidHttpsUrl(settingsForm.googleMapsDirectionsUrl) && (
+                      <p className="text-[11px] font-medium text-red-700">
+                        Directions link must start with https://
+                      </p>
+                    )}
+                </div>
+                <p className="text-xs text-[#52606F]">
+                  Leave blank to automatically derive a directions link from the registered Nagpur
+                  office address without inventing coordinates or a Google Business Profile URL.
+                </p>
+              </div>
+            </div>
+
+            {isAdmin ? (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  apiMutate(
+                    "/api/admin/settings",
+                    "PATCH",
+                    settingsForm,
+                    "Social media & business contact settings saved."
+                  )
+                }
+              >
+                Save Social Media Settings
+              </Button>
+            ) : (
+              <p className="text-xs text-[#52606F]">
+                Admin role required to update social media settings.
+              </p>
+            )}
+          </div>
+        )}
+
         {/* TAB: SETTINGS & SEO */}
         {tab === "settings" && (
           <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-5">
@@ -993,10 +1195,6 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                 ["registeredAddress", "Registered Office Address"],
                 ["googleMapsEmbedUrl", "Google Maps Embed URL (https://www.google.com/maps/embed...)"],
                 ["gaMeasurementId", "Google Analytics Measurement ID (G-XXXXXXXXXX)"],
-                ["linkedinUrl", "LinkedIn URL"],
-                ["twitterUrl", "X / Twitter URL"],
-                ["githubUrl", "GitHub URL"],
-                ["youtubeUrl", "YouTube URL"],
                 ["seoTitle", "Default SEO Title"],
                 ["seoKeywords", "SEO Keywords"],
               ] as [keyof SiteSettingsDTO, string][]).map(([key, label]) => (

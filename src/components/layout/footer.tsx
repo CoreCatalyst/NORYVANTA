@@ -1,17 +1,21 @@
 import Link from "next/link";
-import { Mail, Phone, MapPin, ShieldAlert, ArrowUpRight, Linkedin, Github, Youtube, Globe, ExternalLink } from "lucide-react";
+import { Mail, Phone, MapPin, ShieldAlert, ArrowUpRight, ExternalLink } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { NewsletterForm } from "@/components/forms/newsletter-form";
 import { CookiePreferencesTrigger } from "@/components/shared/cookie-consent";
+import { SocialLinks } from "@/components/shared/social-links";
 import type { SiteSettingsDTO, ServiceDTO } from "@/lib/data";
-import { isPlaceholderValue, safeExternalUrl } from "@/lib/utils";
+import { isPlaceholderValue } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
   isCinPendingVerification,
-  toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
 } from "@/lib/company-config";
+import {
+  getActiveSocialProfiles,
+  getResolvedMapsDirectionsUrl,
+} from "@/lib/social-config";
 
 export function Footer({
   settings,
@@ -20,12 +24,7 @@ export function Footer({
   settings: SiteSettingsDTO;
   services: ServiceDTO[];
 }) {
-  const socials = [
-    { label: "LinkedIn", url: safeExternalUrl(settings.linkedinUrl), icon: Linkedin },
-    { label: "X / Twitter", url: safeExternalUrl(settings.twitterUrl), icon: Globe },
-    { label: "GitHub", url: safeExternalUrl(settings.githubUrl || COMPANY_CONFIG.github), icon: Github },
-    { label: "YouTube", url: safeExternalUrl(settings.youtubeUrl), icon: Youtube },
-  ].filter((s) => Boolean(s.url));
+  const socialProfiles = getActiveSocialProfiles(settings);
 
   const legalRows = [
     { label: "Legal Company Name", value: settings.legalCompanyName },
@@ -36,7 +35,7 @@ export function Footer({
       : [{ label: "Official Website", value: COMPANY_CONFIG.website, href: COMPANY_CONFIG.website }]),
   ];
 
-  const mapsUrl = toGoogleMapsDirectionsUrl(settings.registeredAddress);
+  const mapsUrl = getResolvedMapsDirectionsUrl(settings);
 
   return (
     <footer className="border-t border-[#E5EAF0] bg-[#F5F8FA] text-[#172D42]">
@@ -58,29 +57,18 @@ export function Footer({
               Delivering innovative software development, AI, SaaS, web and mobile application
               development, cloud engineering, and data analytics solutions.
             </p>
-            {socials.length > 0 ? (
-              <div className="flex items-center gap-2 pt-1">
-                {socials.map((s) => {
-                  const Icon = s.icon;
-                  return (
-                    <a
-                      key={s.label}
-                      href={s.url!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={s.label}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5EAF0] bg-white text-[#123653] transition-colors hover:border-[#1597A8] hover:text-[#0E7886]"
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-[11px] text-[#52606F]">
-                Social links can be configured in the Admin Settings panel.
+            <div className="pt-2 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#123653]">
+                Connect With NORYVANTA
               </p>
-            )}
+              {socialProfiles.length > 0 ? (
+                <SocialLinks profiles={socialProfiles} variant="icon" />
+              ) : (
+                <p className="text-[11px] text-[#52606F]">
+                  Official profiles will appear here once configured in Admin Settings.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Quick Links */}

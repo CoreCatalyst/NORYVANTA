@@ -132,6 +132,24 @@ export const serviceUpdateSchema = z.object({
   isPublished: z.boolean().default(true),
 });
 
+const optionalHttpsUrl = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (val) => {
+        if (val === "") return true;
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "https:" && Boolean(parsed.hostname);
+        } catch {
+          return false;
+        }
+      },
+      `${label} must be a valid https:// URL.`
+    );
+
 export const siteSettingsSchema = z.object({
   brandName: z.string().trim().min(2).max(60),
   companyName: z.string().trim().min(2).max(120),
@@ -155,6 +173,7 @@ export const siteSettingsSchema = z.object({
         val.startsWith("https://maps.google.com/"),
       "Only official Google Maps embed URLs are permitted."
     ),
+  googleMapsDirectionsUrl: optionalHttpsUrl("Google Maps directions URL"),
   gaMeasurementId: z
     .string()
     .trim()
@@ -163,10 +182,28 @@ export const siteSettingsSchema = z.object({
   seoTitle: z.string().trim().max(160),
   seoDescription: z.string().trim().max(300),
   seoKeywords: z.string().trim().max(500),
-  linkedinUrl: z.string().trim().max(250).optional().or(z.literal("")),
-  twitterUrl: z.string().trim().max(250).optional().or(z.literal("")),
-  githubUrl: z.string().trim().max(250).optional().or(z.literal("")),
-  youtubeUrl: z.string().trim().max(250).optional().or(z.literal("")),
+  linkedinUrl: optionalHttpsUrl("LinkedIn URL"),
+  youtubeUrl: optionalHttpsUrl("YouTube URL"),
+  instagramUrl: optionalHttpsUrl("Instagram URL"),
+  facebookUrl: optionalHttpsUrl("Facebook URL"),
+  twitterUrl: optionalHttpsUrl("X (Twitter) URL"),
+  githubUrl: optionalHttpsUrl("GitHub URL"),
+  linkedinEnabled: z.boolean().default(false),
+  youtubeEnabled: z.boolean().default(false),
+  instagramEnabled: z.boolean().default(false),
+  facebookEnabled: z.boolean().default(false),
+  twitterEnabled: z.boolean().default(false),
+  githubEnabled: z.boolean().default(true),
+  whatsappEnabled: z.boolean().default(true),
+  whatsappNumber: z
+    .string()
+    .trim()
+    .max(24)
+    .refine(
+      (val) => val === "" || /^\+?\d[\d\s-]{8,20}$/.test(val),
+      "Enter a valid international WhatsApp phone number (e.g., +91 7507897697)."
+    ),
+  whatsappMessage: z.string().trim().max(300),
 });
 
 export const policyUpdateSchema = z.object({

@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import { Mail, MapPin, Phone, ShieldAlert, Globe, ExternalLink, Building2, FileBadge2, Github } from "lucide-react";
+import { Mail, MapPin, Phone, ShieldAlert, Globe, ExternalLink, Building2, FileBadge2, MessageCircle } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { InquiryForm } from "@/components/forms/inquiry-form";
+import { SocialLinks } from "@/components/shared/social-links";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSiteSettings } from "@/lib/data";
-import { safeExternalUrl } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
   isCinPendingVerification,
-  toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
 } from "@/lib/company-config";
+import {
+  buildWhatsAppUrl,
+  getActiveSocialProfiles,
+  getResolvedMapsDirectionsUrl,
+} from "@/lib/social-config";
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -31,16 +35,13 @@ export default async function ContactPage() {
       ? settings.googleMapsEmbedUrl
       : process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_URL || "";
 
-  const directionsUrl = toGoogleMapsDirectionsUrl(settings.registeredAddress);
+  const directionsUrl = getResolvedMapsDirectionsUrl(settings);
   const telHref = toTelHref(settings.businessPhone);
   const mailtoHref = toMailtoHref(settings.officialEmail);
-
-  const socials = [
-    { label: "LinkedIn", url: safeExternalUrl(settings.linkedinUrl), icon: Globe },
-    { label: "X / Twitter", url: safeExternalUrl(settings.twitterUrl), icon: Globe },
-    { label: "GitHub", url: safeExternalUrl(settings.githubUrl || COMPANY_CONFIG.github), icon: Github },
-    { label: "YouTube", url: safeExternalUrl(settings.youtubeUrl), icon: Globe },
-  ].filter((s) => Boolean(s.url));
+  const socialProfiles = getActiveSocialProfiles(settings);
+  const whatsappUrl = settings.whatsappEnabled
+    ? buildWhatsAppUrl(settings.whatsappNumber || settings.businessPhone, settings.whatsappMessage)
+    : null;
 
   return (
     <div className="bg-white">
@@ -108,14 +109,27 @@ export default async function ContactPage() {
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E5EAF0] text-[#0E7886]">
                     <Phone className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="text-xs font-semibold text-[#52606F]">Office Contact Number</p>
-                    <a
-                      href={telHref}
-                      className="font-semibold text-[#0E7886] hover:text-[#123653] hover:underline"
-                    >
-                      {settings.businessPhone}
-                    </a>
+                  <div className="space-y-1.5">
+                    <div>
+                      <p className="text-xs font-semibold text-[#52606F]">Office Contact Number</p>
+                      <a
+                        href={telHref}
+                        className="font-semibold text-[#0E7886] hover:text-[#123653] hover:underline"
+                      >
+                        {settings.businessPhone}
+                      </a>
+                    </div>
+                    {whatsappUrl && (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-xs font-semibold text-[#123653] transition-colors hover:border-[#1597A8] hover:text-[#0E7886]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-[#0E7886]" aria-hidden="true" />
+                        WhatsApp Click-to-Chat
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -167,35 +181,34 @@ export default async function ContactPage() {
                 </div>
               </div>
 
-              <div className="border-t border-[#E5EAF0] pt-4 space-y-2">
-                <p className="text-xs font-semibold text-[#52606F]">Official Online Links</p>
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    href={COMPANY_CONFIG.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#123653] hover:border-[#1597A8]"
-                  >
-                    <Globe className="h-3.5 w-3.5 text-[#0E7886]" aria-hidden="true" />
-                    Website
-                  </a>
-                  {socials.map((s) => {
-                    const Icon = s.icon;
-                    return (
-                      <a
-                        key={s.label}
-                        href={s.url!}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#123653] hover:border-[#1597A8]"
-                      >
-                        <Icon className="h-3.5 w-3.5 text-[#0E7886]" aria-hidden="true" />
-                        {s.label}
-                      </a>
-                    );
-                  })}
-                </div>
+              <div className="border-t border-[#E5EAF0] pt-3">
+                <a
+                  href={COMPANY_CONFIG.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E7886] hover:text-[#123653] hover:underline"
+                >
+                  <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                  {COMPANY_CONFIG.website}
+                </a>
               </div>
+            </div>
+
+            {/* Separate Social Media Section */}
+            <div className="rounded-2xl border border-[#E5EAF0] bg-[#F5F8FA] p-6 space-y-3">
+              <div>
+                <h2 className="text-base font-bold text-[#123653]">Follow NORYVANTA</h2>
+                <p className="text-xs text-[#52606F] mt-0.5">
+                  Official configured profiles. Unconfigured platforms stay hidden until added in Admin Settings.
+                </p>
+              </div>
+              {socialProfiles.length > 0 ? (
+                <SocialLinks profiles={socialProfiles} variant="card" />
+              ) : (
+                <p className="text-xs text-[#52606F]">
+                  No social profiles are currently enabled.
+                </p>
+              )}
             </div>
 
             {/* Conditional Google Maps Embed (no invented coordinates) */}

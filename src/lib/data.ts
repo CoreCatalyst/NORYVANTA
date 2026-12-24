@@ -28,14 +28,26 @@ export interface SiteSettingsDTO {
   incorporationDate: string;
   legalVerified: boolean;
   googleMapsEmbedUrl: string;
+  googleMapsDirectionsUrl: string;
   gaMeasurementId: string;
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string;
   linkedinUrl: string;
+  youtubeUrl: string;
+  instagramUrl: string;
+  facebookUrl: string;
   twitterUrl: string;
   githubUrl: string;
-  youtubeUrl: string;
+  linkedinEnabled: boolean;
+  youtubeEnabled: boolean;
+  instagramEnabled: boolean;
+  facebookEnabled: boolean;
+  twitterEnabled: boolean;
+  githubEnabled: boolean;
+  whatsappEnabled: boolean;
+  whatsappNumber: string;
+  whatsappMessage: string;
 }
 
 export interface ServiceDTO {

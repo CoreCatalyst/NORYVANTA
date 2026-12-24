@@ -23,10 +23,10 @@ import { isPlaceholderValue } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
   isCinPendingVerification,
-  toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
 } from "@/lib/company-config";
+import { getResolvedMapsDirectionsUrl } from "@/lib/social-config";
 
 export const metadata: Metadata = {
   title: "About NORYVANTA",
@@ -67,7 +67,7 @@ export default async function AboutPage() {
     {
       label: "Registered Office Address",
       value: settings.registeredAddress,
-      href: toGoogleMapsDirectionsUrl(settings.registeredAddress),
+      href: getResolvedMapsDirectionsUrl(settings),
       external: true,
     },
     {

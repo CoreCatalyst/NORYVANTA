@@ -15,10 +15,10 @@ import { formatBytes, formatDate, isPlaceholderValue } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
   isCinPendingVerification,
-  toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
 } from "@/lib/company-config";
+import { getResolvedMapsDirectionsUrl } from "@/lib/social-config";
 
 export const metadata: Metadata = {
   title: "Company Profile",
@@ -228,7 +228,7 @@ export default async function CompanyProfilePage() {
                 {
                   label: "Registered Office Address",
                   value: settings.registeredAddress,
-                  href: toGoogleMapsDirectionsUrl(settings.registeredAddress),
+                  href: getResolvedMapsDirectionsUrl(settings),
                   external: true,
                 },
                 {

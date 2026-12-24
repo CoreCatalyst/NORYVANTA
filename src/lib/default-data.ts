@@ -45,6 +45,7 @@ export const OFFICIAL_GOVERNMENT_PORTALS = [
 ];
 
 import { COMPANY_CONFIG } from "@/lib/company-config";
+import { businessContact, socialLinks } from "@/lib/social-config";
 
 export const DEFAULT_SITE_SETTINGS = {
   id: "default",
@@ -60,14 +61,26 @@ export const DEFAULT_SITE_SETTINGS = {
   incorporationDate: "",
   legalVerified: false,
   googleMapsEmbedUrl: "",
+  googleMapsDirectionsUrl: businessContact.mapsUrl,
   gaMeasurementId: "",
   seoTitle: COMPANY_CONFIG.displayTitle,
   seoDescription: COMPANY_CONFIG.description,
   seoKeywords: COMPANY_CONFIG.seoKeywords,
-  linkedinUrl: "",
-  twitterUrl: "",
-  githubUrl: COMPANY_CONFIG.github,
-  youtubeUrl: "",
+  linkedinUrl: socialLinks.linkedin,
+  youtubeUrl: socialLinks.youtube,
+  instagramUrl: socialLinks.instagram,
+  facebookUrl: socialLinks.facebook,
+  twitterUrl: socialLinks.x,
+  githubUrl: socialLinks.github,
+  linkedinEnabled: false,
+  youtubeEnabled: false,
+  instagramEnabled: false,
+  facebookEnabled: false,
+  twitterEnabled: false,
+  githubEnabled: true,
+  whatsappEnabled: true,
+  whatsappNumber: businessContact.whatsapp,
+  whatsappMessage: businessContact.whatsappMessage,
 };
 
 export interface SeedService {

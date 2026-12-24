@@ -4,12 +4,14 @@ import "./globals.css";
 import { Navbar } from "@/components/navigation/navbar";
 import { Footer } from "@/components/layout/footer";
 import { CookieConsentBanner } from "@/components/shared/cookie-consent";
+import { WhatsAppButton } from "@/components/shared/whatsapp-button";
 import { getPublishedServices, getSiteSettings } from "@/lib/data";
 import {
   COMPANY_CONFIG,
   getSiteUrl,
   isCinPendingVerification,
 } from "@/lib/company-config";
+import { getActiveSocialProfiles } from "@/lib/social-config";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -80,9 +82,7 @@ export default async function RootLayout({
 
   const siteUrl = getSiteUrl();
   const gaId = settings.gaMeasurementId || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "";
-  const sameAs = [settings.linkedinUrl, settings.twitterUrl, settings.githubUrl, settings.youtubeUrl]
-    .map((u) => u?.trim())
-    .filter((u): u is string => Boolean(u && (u.startsWith("https://") || u.startsWith("http://"))));
+  const sameAs = getActiveSocialProfiles(settings).map((p) => p.url);
 
   const postalAddress = {
     "@type": "PostalAddress",
@@ -168,6 +168,11 @@ export default async function RootLayout({
           {children}
         </main>
         <Footer settings={settings} services={services} />
+        <WhatsAppButton
+          enabled={settings.whatsappEnabled}
+          phoneNumber={settings.whatsappNumber || settings.businessPhone}
+          message={settings.whatsappMessage}
+        />
         <CookieConsentBanner gaMeasurementId={gaId} />
       </body>
     </html>
