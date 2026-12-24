@@ -13,7 +13,7 @@ import {
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding Noryvanta Global Solutions database...");
+  console.log("Seeding NORYVANTA (Noryvanta Global Private Limited) database...");
 
   // 1. Site Settings (preserve verified admin edits if already present)
   await prisma.siteSetting.upsert({
@@ -35,7 +35,7 @@ async function main() {
       name: "Noryvanta Administrator",
       passwordHash: adminHash,
       role: UserRole.SUPER_ADMIN,
-      companyName: "Noryvanta Global Solutions",
+      companyName: "Noryvanta Global Private Limited",
       isActive: true,
     },
   });

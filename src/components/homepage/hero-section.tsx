@@ -48,11 +48,11 @@ export function HeroSection() {
                 aria-hidden="true"
               />
               <span className="text-xs font-semibold tracking-wide text-[#123653]">
-                NORYVANTA GLOBAL SOLUTIONS
+                NORYVANTA
               </span>
               <span className="h-1 w-1 rounded-full bg-[#1597A8]" aria-hidden="true" />
               <span className="text-xs font-medium text-[#0E7886]">
-                Enterprise IT & AI
+                Global Technology Solutions
               </span>
             </motion.div>
 
@@ -67,9 +67,9 @@ export function HeroSection() {
               {...wrap(0.12)}
               className="text-base sm:text-lg leading-relaxed text-[#52606F] max-w-xl"
             >
-              NORYVANTA Global Solutions empowers businesses through innovative software
-              development, AI-powered solutions, web and mobile applications, and data-driven
-              technology.
+              NORYVANTA is the technology brand of Noryvanta Global Private Limited, delivering
+              innovative software, AI, SaaS, web and mobile application development, and data
+              analytics solutions.
             </motion.p>
 
             <motion.div {...wrap(0.18)} className="flex flex-wrap items-center gap-3 pt-1">

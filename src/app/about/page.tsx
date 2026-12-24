@@ -22,15 +22,16 @@ import { getSiteSettings } from "@/lib/data";
 import { isPlaceholderValue } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
+  isCinPendingVerification,
   toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
 } from "@/lib/company-config";
 
 export const metadata: Metadata = {
-  title: "About Us",
+  title: "About NORYVANTA",
   description:
-    "Learn about Noryvanta Global Solutions, our vision, mission, core values, innovation philosophy, and engineering practices.",
+    "Noryvanta Global Private Limited operates under the NORYVANTA brand, focused on software development, AI, SaaS, digital transformation, and technology services.",
 };
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,9 @@ export default async function AboutPage() {
   const settings = await getSiteSettings();
 
   const legalFields: { label: string; value: string; href?: string; external?: boolean }[] = [
-    { label: "Company Name", value: settings.legalCompanyName },
+    { label: "Brand Name", value: settings.brandName || COMPANY_CONFIG.brandName },
+    { label: "Legal Company Name", value: settings.legalCompanyName || COMPANY_CONFIG.companyName },
+    { label: "Brand Descriptor", value: COMPANY_CONFIG.brandDescriptor },
     { label: "CIN", value: settings.cin },
     { label: "GSTIN", value: settings.gstin },
     ...(settings.incorporationDate && !isPlaceholderValue(settings.incorporationDate)
@@ -82,14 +85,14 @@ export default async function AboutPage() {
         <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
           <Breadcrumbs items={[{ label: "About Us" }]} />
           <div className="max-w-3xl space-y-4">
-            <Badge variant="teal">About {settings.brandName}</Badge>
+            <Badge variant="teal">About {COMPANY_CONFIG.brandName}</Badge>
             <h1 className="text-4xl sm:text-5xl font-extrabold text-[#123653] leading-tight">
-              Purposeful engineering for organizations building what comes next.
+              About {COMPANY_CONFIG.brandName}
             </h1>
             <p className="text-base sm:text-lg leading-relaxed text-[#52606F]">
-              {settings.companyName} is a technology consulting and software engineering company
-              focused on reliable web & mobile systems, AI-powered workflows, SaaS platforms, data
-              analytics, and sustainable digital transformation.
+              Noryvanta Global Private Limited is a technology-driven company operating under the
+              NORYVANTA brand, focused on software development, artificial intelligence, SaaS
+              solutions, digital transformation and innovative technology services.
             </p>
           </div>
         </div>
@@ -110,7 +113,8 @@ export default async function AboutPage() {
             <div className="lg:col-span-7 space-y-4 text-base leading-relaxed text-[#172D42]">
               <p>
                 Modern businesses navigate rapidly changing digital expectations, fragmented tools,
-                and emerging AI capabilities. Noryvanta Global Solutions was shaped around a simple
+                and emerging AI capabilities. Noryvanta Global Private Limited (operating under the{" "}
+                <strong>NORYVANTA</strong> brand) was shaped around a simple
                 conviction: technology should simplify operations, strengthen decision-making, and
                 create durable value rather than unnecessary complexity.
               </p>
@@ -246,16 +250,18 @@ export default async function AboutPage() {
                   Official corporate registration and contact details managed centrally.
                 </p>
               </div>
-              {!settings.legalVerified && (
+              {isCinPendingVerification(settings.cin) && (
                 <Badge variant="warning">
                   <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                  Placeholder — Not Yet Verified
+                  CIN Pending MCA Verification
                 </Badge>
               )}
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {legalFields.map((field) => {
-                const isPh = isPlaceholderValue(field.value);
+                const isPh =
+                  isPlaceholderValue(field.value) ||
+                  (field.label === "CIN" && isCinPendingVerification(field.value));
                 return (
                   <div key={field.label} className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4">
                     <dt className="text-xs font-semibold text-[#52606F]">{field.label}</dt>

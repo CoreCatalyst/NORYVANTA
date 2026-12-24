@@ -1,4 +1,6 @@
-# Noryvanta Global Solutions — Corporate Website & Web Platform
+# NORYVANTA — Corporate Website & Web Platform
+
+Official corporate website and web platform for **NORYVANTA** (*Global Technology Solutions*), operated by **Noryvanta Global Private Limited**.
 
 Enterprise-grade corporate IT website, Government Tender portal, Knowledge Centre, Careers portal, Company Profile, Client Portal foundation, and full Admin Management Dashboard built with **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, **Prisma ORM**, **PostgreSQL**, **Recharts**, and **Framer Motion**.
 

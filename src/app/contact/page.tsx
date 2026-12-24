@@ -8,6 +8,7 @@ import { getSiteSettings } from "@/lib/data";
 import { safeExternalUrl } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
+  isCinPendingVerification,
   toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
@@ -16,7 +17,7 @@ import {
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Connect with Noryvanta Global Solutions for software development inquiries, AI & SaaS consulting, analytics, partnerships, or support.",
+    "Connect with Noryvanta Global Private Limited (NORYVANTA) for software development, AI, SaaS, web & mobile applications, and data analytics inquiries.",
 };
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,11 @@ export default async function ContactPage() {
           <div className="max-w-3xl space-y-3">
             <Badge variant="teal">Get in Touch</Badge>
             <h1 className="text-4xl sm:text-5xl font-extrabold text-[#123653]">
-              Contact {settings.companyName}
+              Contact {COMPANY_CONFIG.brandName}
             </h1>
             <p className="text-base sm:text-lg text-[#52606F]">
-              Send us a message, request a consultation, or explore a technology partnership. All
-              submissions are validated and spam-protected server-side.
+              Reach <strong>{settings.legalCompanyName}</strong> for project consultations,
+              software development inquiries, AI & SaaS engagements, or technology partnerships.
             </p>
           </div>
         </div>
@@ -66,10 +67,10 @@ export default async function ContactPage() {
             <div className="rounded-2xl border border-[#E5EAF0] bg-[#F5F8FA] p-6 space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-[#123653]">Corporate Contact Details</h2>
-                {!settings.legalVerified && (
+                {isCinPendingVerification(settings.cin) && (
                   <Badge variant="warning">
                     <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                    Placeholder
+                    CIN Pending MCA Verification
                   </Badge>
                 )}
               </div>
@@ -80,8 +81,11 @@ export default async function ContactPage() {
                     <Building2 className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold text-[#52606F]">Company Name</p>
-                    <p className="font-semibold text-[#123653]">{settings.companyName}</p>
+                    <p className="text-xs font-semibold text-[#52606F]">Legal Company Name</p>
+                    <p className="font-semibold text-[#123653]">{settings.legalCompanyName}</p>
+                    <p className="text-[11px] font-medium text-[#0E7886] mt-0.5">
+                      Brand: {COMPANY_CONFIG.brandName}
+                    </p>
                   </div>
                 </div>
 
@@ -141,7 +145,13 @@ export default async function ContactPage() {
                       <FileBadge2 className="h-3.5 w-3.5 text-[#0E7886]" aria-hidden="true" />
                       CIN Number
                     </p>
-                    <p className="mt-1 font-mono text-xs font-semibold text-[#123653] break-all">
+                    <p
+                      className={`mt-1 font-mono text-xs font-semibold break-all ${
+                        isCinPendingVerification(settings.cin)
+                          ? "text-amber-900"
+                          : "text-[#123653]"
+                      }`}
+                    >
                       {settings.cin}
                     </p>
                   </div>

@@ -7,6 +7,7 @@ import type { SiteSettingsDTO, ServiceDTO } from "@/lib/data";
 import { isPlaceholderValue, safeExternalUrl } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
+  isCinPendingVerification,
   toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
@@ -43,17 +44,19 @@ export function Footer({
         {/* Top grid */}
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand column */}
-          <div className="lg:col-span-4 space-y-5">
-            <Link href="/" className="inline-flex items-center" aria-label="Noryvanta Global Solutions Home">
-              <BrandLogo variant="full" size="md" />
+          <div className="lg:col-span-4 space-y-4">
+            <Link href="/" className="inline-flex items-center" aria-label="NORYVANTA Home">
+              <BrandLogo variant="full" size="md" showDescriptor />
             </Link>
-            <p className="text-sm leading-relaxed text-[#52606F] max-w-sm">
-              {settings.companyName} delivers custom software engineering, AI & SaaS platforms,
-              web & mobile applications, data analytics, and pragmatic digital transformation
-              consulting for modern organizations.
-            </p>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0E7886]">
               {settings.tagline}
+            </p>
+            <p className="text-sm font-medium text-[#123653]">
+              Operated by {settings.legalCompanyName}.
+            </p>
+            <p className="text-sm leading-relaxed text-[#52606F] max-w-sm">
+              Delivering innovative software development, AI, SaaS, web and mobile application
+              development, cloud engineering, and data analytics solutions.
             </p>
             {socials.length > 0 ? (
               <div className="flex items-center gap-2 pt-1">
@@ -188,16 +191,18 @@ export function Footer({
             <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#123653]">
               Company Legal Information
             </h3>
-            {!settings.legalVerified && (
+            {isCinPendingVerification(settings.cin) && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
                 <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                Placeholders — Pending Admin Verification
+                CIN Pending MCA Certificate Verification
               </span>
             )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             {legalRows.map((row) => {
-              const placeholder = isPlaceholderValue(row.value);
+              const placeholder =
+                isPlaceholderValue(row.value) ||
+                (row.label === "CIN" && isCinPendingVerification(row.value));
               return (
                 <div key={row.label} className="space-y-0.5">
                   <p className="font-semibold text-[#52606F]">{row.label}</p>

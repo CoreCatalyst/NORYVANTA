@@ -91,7 +91,7 @@ export function TenderExplorer({
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         <div>
           <span className="font-bold">Official Verification Notice: </span>
-          Noryvanta Global Solutions is a private IT solutions company—not an official government
+          Noryvanta Global Private Limited (operating as <strong>NORYVANTA</strong>) is a private IT solutions company—not an official government
           procurement portal. Entries tagged <span className="font-bold">DEMO / SAMPLE</span> are
           placeholder records for portal preview only and must be replaced with administrator-verified
           tenders linked directly to official government sources.

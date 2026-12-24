@@ -5,7 +5,11 @@ import { Navbar } from "@/components/navigation/navbar";
 import { Footer } from "@/components/layout/footer";
 import { CookieConsentBanner } from "@/components/shared/cookie-consent";
 import { getPublishedServices, getSiteSettings } from "@/lib/data";
-import { COMPANY_CONFIG, getSiteUrl } from "@/lib/company-config";
+import {
+  COMPANY_CONFIG,
+  getSiteUrl,
+  isCinPendingVerification,
+} from "@/lib/company-config";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -27,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl),
     title: {
       default: settings.seoTitle || COMPANY_CONFIG.displayTitle,
-      template: `%s | ${COMPANY_CONFIG.displayTitle}`,
+      template: `%s | ${COMPANY_CONFIG.brandName}`,
     },
     description: settings.seoDescription || COMPANY_CONFIG.description,
     keywords: (settings.seoKeywords || COMPANY_CONFIG.seoKeywords)
@@ -38,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     openGraph: {
       type: "website",
-      siteName: COMPANY_CONFIG.displayTitle,
+      siteName: COMPANY_CONFIG.brandName,
       title: settings.seoTitle || COMPANY_CONFIG.displayTitle,
       description: settings.seoDescription || COMPANY_CONFIG.description,
       url: siteUrl,
@@ -89,14 +93,26 @@ export default async function RootLayout({
     addressCountry: COMPANY_CONFIG.addressParts.addressCountry,
   };
 
+  const identifiers = [
+    ...(!isCinPendingVerification(settings.cin)
+      ? [{ "@type": "PropertyValue", name: "CIN", value: settings.cin }]
+      : []),
+    { "@type": "PropertyValue", name: "GSTIN", value: settings.gstin || COMPANY_CONFIG.gstin },
+  ];
+
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "Organization",
         "@id": `${siteUrl}/#organization`,
-        name: settings.companyName || COMPANY_CONFIG.companyName,
-        alternateName: settings.brandName || COMPANY_CONFIG.brandName,
+        name: COMPANY_CONFIG.brandName,
+        legalName: settings.legalCompanyName || COMPANY_CONFIG.companyName,
+        brand: {
+          "@type": "Brand",
+          name: COMPANY_CONFIG.brandName,
+          slogan: settings.tagline || COMPANY_CONFIG.tagline,
+        },
         url: siteUrl,
         logo: `${siteUrl}/assets/noryvanta-logo-symbol.webp`,
         slogan: settings.tagline || COMPANY_CONFIG.tagline,
@@ -105,10 +121,7 @@ export default async function RootLayout({
         email: settings.officialEmail || COMPANY_CONFIG.email,
         address: postalAddress,
         taxID: settings.gstin || COMPANY_CONFIG.gstin,
-        identifier: [
-          { "@type": "PropertyValue", name: "CIN", value: settings.cin || COMPANY_CONFIG.cin },
-          { "@type": "PropertyValue", name: "GSTIN", value: settings.gstin || COMPANY_CONFIG.gstin },
-        ],
+        identifier: identifiers,
         contactPoint: [
           {
             "@type": "ContactPoint",
@@ -124,7 +137,8 @@ export default async function RootLayout({
       {
         "@type": "LocalBusiness",
         "@id": `${siteUrl}/#localbusiness`,
-        name: settings.companyName || COMPANY_CONFIG.companyName,
+        name: COMPANY_CONFIG.brandName,
+        legalName: settings.legalCompanyName || COMPANY_CONFIG.companyName,
         url: siteUrl,
         image: `${siteUrl}/images/hero-platform.webp`,
         description: settings.seoDescription || COMPANY_CONFIG.description,

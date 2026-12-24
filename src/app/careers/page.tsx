@@ -10,7 +10,7 @@ import { humanizeEnum } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Careers",
   description:
-    "Explore open roles across software engineering, AI & automation, UI/UX design, and cloud infrastructure at Noryvanta Global Solutions.",
+    "Explore open roles across software engineering, AI & automation, UI/UX design, and cloud infrastructure at NORYVANTA (Noryvanta Global Private Limited).",
 };
 
 export const dynamic = "force-dynamic";

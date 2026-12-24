@@ -103,7 +103,7 @@ export default async function TenderDetailPage({
               <p>
                 <strong>Disclaimer:</strong> Always verify tender documents, eligibility criteria,
                 EMD details, and corrigenda strictly on the official issuing government portal.
-                Noryvanta Global Solutions is not an official government tender authority.
+                Noryvanta Global Private Limited (NORYVANTA) is not an official government tender authority.
               </p>
             </div>
 

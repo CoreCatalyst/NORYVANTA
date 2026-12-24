@@ -10,7 +10,7 @@ import { getPublishedServices } from "@/lib/data";
 export const metadata: Metadata = {
   title: "Services",
   description:
-    "Explore Noryvanta Global Solutions' ten core IT services including web & mobile apps, custom software, AI/ML, SaaS, data analytics, cloud, APIs, UI/UX, and consulting.",
+    "Explore NORYVANTA's ten core IT services (operated by Noryvanta Global Private Limited) including web & mobile apps, custom software, AI/ML, SaaS, data analytics, cloud, APIs, UI/UX, and consulting.",
 };
 
 export const dynamic = "force-dynamic";

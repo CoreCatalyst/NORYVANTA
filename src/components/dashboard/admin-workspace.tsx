@@ -260,7 +260,7 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
   });
 
   // --- Company Profile PDF Upload State ---
-  const [profileTitle, setProfileTitle] = useState("Noryvanta Global Solutions — Company Profile");
+  const [profileTitle, setProfileTitle] = useState("NORYVANTA — Company Profile (Noryvanta Global Private Limited)");
   const [profileVersion, setProfileVersion] = useState("v1.0");
   const [profileDesc, setProfileDesc] = useState("");
   const [profileFileId, setProfileFileId] = useState("");

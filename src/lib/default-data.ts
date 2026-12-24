@@ -58,7 +58,7 @@ export const DEFAULT_SITE_SETTINGS = {
   officialEmail: COMPANY_CONFIG.email,
   businessPhone: COMPANY_CONFIG.phone,
   incorporationDate: "",
-  legalVerified: true,
+  legalVerified: false,
   googleMapsEmbedUrl: "",
   gaMeasurementId: "",
   seoTitle: COMPANY_CONFIG.displayTitle,
@@ -428,7 +428,7 @@ export const DEFAULT_DEMO_TENDERS: SeedTender[] = [
     summary:
       "Demonstration entry illustrating AI/automation tender classification, verification badges, and official source links.",
     description:
-      "This record is populated purely to preview search, filtering, and detail pages. Noryvanta Global Solutions is a private technology company and is not an official government tender portal. Always validate dates, corrigenda, and submission procedures on the official portal URL.",
+      "This record is populated purely to preview search, filtering, and detail pages. Noryvanta Global Private Limited (operating as NORYVANTA) is a private technology company and is not an official government tender portal. Always validate dates, corrigenda, and submission procedures on the official portal URL.",
     eligibility:
       "Verify bid security, EMD exemptions, and technical qualification norms strictly from the issuing authority.",
     estimatedValue: "Not Published (Demo)",
@@ -740,22 +740,22 @@ export const DEFAULT_POLICIES: SeedPolicy[] = [
   {
     slug: "terms-and-conditions",
     title: "Terms & Conditions",
-    summary: "General terms governing access to and use of the Noryvanta Global Solutions website and digital services.",
+    summary: "General terms governing access to and use of the NORYVANTA website operated by Noryvanta Global Private Limited.",
     sortOrder: 1,
     content: `${LEGAL_REVIEW_DISCLAIMER}## 1. Acceptance of Terms
-By accessing or using this website operated by **${COMPANY_CONFIG.companyName}** (CIN: ${COMPANY_CONFIG.cin}, GSTIN: ${COMPANY_CONFIG.gstin}), you agree to be bound by these Terms & Conditions and all applicable laws.
+By accessing or using this website operated by **${COMPANY_CONFIG.companyName}** under the **${COMPANY_CONFIG.brandName}** brand (CIN: ${COMPANY_CONFIG.cin}; GSTIN: ${COMPANY_CONFIG.gstin}), you agree to be bound by these Terms & Conditions and all applicable laws.
 
 ## 2. Services & Project Engagements
 Information published on this site is provided for general informational purposes. Specific project scopes, deliverables, timelines, warranties, and payment milestones are governed solely by separate executed Master Services Agreements (MSAs) or Statements of Work (SOWs).
 
 ## 3. Government Tender Information Disclaimer
-Noryvanta Global Solutions is a private technology organization and is **not** affiliated with or operating as an official government tender portal. Users must verify all tender specifications, deadlines, corrigenda, and eligibility criteria directly on the official issuing government portal.
+Noryvanta Global Private Limited is a private technology organization operating under the **NORYVANTA** brand and is **not** affiliated with or operating as an official government tender portal. Users must verify all tender specifications, deadlines, corrigenda, and eligibility criteria directly on the official issuing government portal.
 
 ## 4. Acceptable Use
 You agree not to attempt unauthorized access, transmit malicious payloads, scrape protected endpoints, submit false inquiries, or disrupt platform availability.
 
 ## 5. Limitation of Liability
-To the extent permitted by applicable law, Noryvanta Global Solutions disclaims liability for indirect or consequential damages arising from reliance on informational content published on this site.
+To the extent permitted by applicable law, Noryvanta Global Private Limited disclaims liability for indirect or consequential damages arising from reliance on informational content published on this site.
 
 ## 6. Governing Law & Contact
 These terms are subject to the laws applicable in the jurisdiction of the company's registered office (${COMPANY_CONFIG.address}). For questions, contact ${COMPANY_CONFIG.email}.`,
@@ -821,7 +821,7 @@ Where recurring SaaS subscriptions are offered, billing cycles, renewal notices,
     summary: "Ownership terms covering Noryvanta brand assets, website content, code samples, and client project IP.",
     sortOrder: 5,
     content: `${LEGAL_REVIEW_DISCLAIMER}## 1. Brand Assets & Site Content
-The **NORYVANTA** name, official phoenix emblem, wordmark, visual layout, original copy, and proprietary software components displayed on this website remain the intellectual property of Noryvanta Global Solutions unless otherwise attributed.
+The **NORYVANTA** name, official phoenix emblem, wordmark, visual layout, original copy, and proprietary software components displayed on this website remain the intellectual property of Noryvanta Global Private Limited unless otherwise attributed.
 
 ## 2. Unauthorized Reuse
 You may not copy, modify, redistribute, recolor, distort, or misrepresent official Noryvanta logos or branding without prior written authorization.
@@ -835,13 +835,13 @@ Intellectual property ownership, licensing of pre-existing libraries, and source
     summary: "Important disclosures regarding informational content, demo analytics data, and external government tender links.",
     sortOrder: 6,
     content: `${LEGAL_REVIEW_DISCLAIMER}## 1. Informational Purpose
-Content on this site is intended as a general overview of Noryvanta Global Solutions' engineering capabilities and does not constitute legal, financial, or regulatory advice.
+Content on this site is intended as a general overview of NORYVANTA's engineering capabilities (operated by Noryvanta Global Private Limited) and does not constitute legal, financial, or regulatory advice.
 
 ## 2. Demo & Sample Data Disclosure
 Interactive analytics dashboards, sample knowledge articles, sample job openings, and records marked **DEMO / SAMPLE** exist solely to demonstrate platform workflows and must not be interpreted as audited company metrics, actual revenue, certifications, or live official tender announcements.
 
 ## 3. External Links
-Links to third-party portals—including official government procurement websites—are provided for convenience. Noryvanta Global Solutions does not control or guarantee the accuracy, availability, or content of external websites.`,
+Links to third-party portals—including official government procurement websites—are provided for convenience. Noryvanta Global Private Limited does not control or guarantee the accuracy, availability, or content of external websites.`,
   },
   {
     slug: "data-protection-policy",
@@ -875,7 +875,7 @@ Visitors may browse public pages, read insights, review services, submit genuine
 - Submitting fraudulent tender listings, impersonating officials, or spamming forms.
 
 ## 3. Enforcement
-Noryvanta Global Solutions reserves the right to rate-limit, block, suspend accounts, or remove content that violates this policy or applicable law.`,
+Noryvanta Global Private Limited reserves the right to rate-limit, block, suspend accounts, or remove content that violates this policy or applicable law.`,
   },
 ];
 

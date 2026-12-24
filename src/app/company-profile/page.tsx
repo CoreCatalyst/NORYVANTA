@@ -14,6 +14,7 @@ import {
 import { formatBytes, formatDate, isPlaceholderValue } from "@/lib/utils";
 import {
   COMPANY_CONFIG,
+  isCinPendingVerification,
   toGoogleMapsDirectionsUrl,
   toMailtoHref,
   toTelHref,
@@ -22,7 +23,7 @@ import {
 export const metadata: Metadata = {
   title: "Company Profile",
   description:
-    "Corporate overview, vision, mission, core values, services, technology capabilities, and downloadable Company Profile for Noryvanta Global Solutions.",
+    "Corporate overview, brand identity, vision, mission, core values, services, and downloadable Company Profile for NORYVANTA (Noryvanta Global Private Limited).",
 };
 
 export const dynamic = "force-dynamic";
@@ -43,13 +44,16 @@ export default async function CompanyProfilePage() {
           </div>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-4">
-              <BrandLogo variant="full" size="lg" />
+              <BrandLogo variant="full" size="lg" showDescriptor />
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0E7886]">
                 {settings.tagline}
               </p>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-[#123653]">
                 Corporate Company Profile
               </h1>
+              <p className="text-sm text-[#52606F]">
+                Operated by <strong className="text-[#123653]">{settings.legalCompanyName}</strong>
+              </p>
             </div>
             <div className="flex flex-wrap gap-3 print:hidden">
               {activePdf ? (
@@ -87,13 +91,32 @@ export default async function CompanyProfilePage() {
 
       <section className="py-12 lg:py-16">
         <div className="mx-auto max-w-[1140px] px-4 sm:px-6 space-y-10">
-          {/* Intro */}
-          <div className="rounded-2xl border border-[#E5EAF0] bg-white p-7 space-y-3">
-            <h2 className="text-2xl font-bold text-[#123653]">Company Introduction</h2>
+          {/* Brand Identity & Intro */}
+          <div className="rounded-2xl border border-[#E5EAF0] bg-white p-7 space-y-5">
+            <h2 className="text-2xl font-bold text-[#123653]">Brand Identity & Introduction</h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+              <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4">
+                <dt className="text-xs font-semibold text-[#52606F]">Brand Name</dt>
+                <dd className="mt-1 font-extrabold text-[#123653]">{COMPANY_CONFIG.brandName}</dd>
+              </div>
+              <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4">
+                <dt className="text-xs font-semibold text-[#52606F]">Legal Company Name</dt>
+                <dd className="mt-1 font-bold text-[#123653]">{COMPANY_CONFIG.companyName}</dd>
+              </div>
+              <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4">
+                <dt className="text-xs font-semibold text-[#52606F]">Brand Descriptor</dt>
+                <dd className="mt-1 font-semibold text-[#123653]">{COMPANY_CONFIG.brandDescriptor}</dd>
+              </div>
+              <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-4">
+                <dt className="text-xs font-semibold text-[#52606F]">Tagline</dt>
+                <dd className="mt-1 font-semibold text-[#0E7886]">{COMPANY_CONFIG.tagline}</dd>
+              </div>
+            </dl>
             <p className="text-sm sm:text-base leading-relaxed text-[#172D42]">
-              {settings.companyName} is an Information Technology, Software Development, AI, SaaS,
-              Data Analytics, and Digital Transformation consulting organization dedicated to
-              building dependable, scalable, and security-first digital solutions.
+              {settings.legalCompanyName} operates under the <strong>{COMPANY_CONFIG.brandName}</strong>{" "}
+              brand as an Information Technology, Software Development, AI, SaaS, Data Analytics,
+              and Digital Transformation company dedicated to building dependable, scalable, and
+              security-first digital solutions.
             </p>
           </div>
 
@@ -170,15 +193,16 @@ export default async function CompanyProfilePage() {
               <h2 className="text-xl font-bold text-[#123653]">
                 Registration & Corporate Contact Details
               </h2>
-              {!settings.legalVerified && (
+              {isCinPendingVerification(settings.cin) && (
                 <Badge variant="warning">
                   <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                  Pending Verification
+                  CIN Pending MCA Verification
                 </Badge>
               )}
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
               {([
+                { label: "Brand Name", value: COMPANY_CONFIG.brandName },
                 { label: "Legal Company Name", value: settings.legalCompanyName },
                 { label: "CIN", value: settings.cin },
                 { label: "GSTIN", value: settings.gstin },
@@ -215,7 +239,9 @@ export default async function CompanyProfilePage() {
                 },
               ] as { label: string; value: string; href?: string; external?: boolean }[]).map(
                 (item) => {
-                  const isPh = isPlaceholderValue(item.value);
+                  const isPh =
+                    isPlaceholderValue(item.value) ||
+                    (item.label === "CIN" && isCinPendingVerification(item.value));
                   return (
                     <div key={item.label} className="rounded-xl border border-[#E5EAF0] bg-white p-4">
                       <dt className="text-xs font-semibold text-[#52606F]">{item.label}</dt>

@@ -144,11 +144,12 @@ export default async function HomePage() {
               </div>
               <div className="lg:col-span-7 space-y-5">
                 <p className="text-base leading-relaxed text-[#172D42]">
-                  <strong>Noryvanta Global Solutions</strong> is a technology-driven organization
-                  dedicated to digital innovation, disciplined software engineering, and practical
-                  business transformation. We partner with startups, SMEs, and growing enterprises to
-                  build dependable web platforms, mobile apps, AI-assisted workflows, SaaS products,
-                  and analytics ecosystems.
+                  <strong>Noryvanta Global Private Limited</strong> operates under the{" "}
+                  <strong>NORYVANTA</strong> brand as a technology-driven organization dedicated to
+                  digital innovation, disciplined software engineering, and practical business
+                  transformation. We partner with startups, SMEs, and growing enterprises to build
+                  dependable web platforms, mobile apps, AI-assisted workflows, SaaS products, and
+                  analytics ecosystems.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                   {[

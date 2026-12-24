@@ -4,11 +4,12 @@ import { ArrowRight, BarChart3, BrainCircuit, Smartphone } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { COMPANY_CONFIG } from "@/lib/company-config";
 
 export const metadata: Metadata = {
   title: "Solutions",
   description:
-    "Explore Noryvanta Global Solutions across AI & SaaS platforms, Data Analytics & BI dashboards, and Web & Mobile Engineering.",
+    "Explore NORYVANTA solutions by Noryvanta Global Private Limited across AI & SaaS platforms, Data Analytics & BI dashboards, and Web & Mobile Engineering.",
 };
 
 export default function SolutionsPage() {
@@ -57,7 +58,7 @@ export default function SolutionsPage() {
         </div>
       </section>
 
-      <section className="py-16 lg:py-20">
+      <section className="py-16 lg:py-20 space-y-16">
         <div className="mx-auto max-w-[1360px] px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-6">
           {pillars.map((p) => {
             const Icon = p.icon;
@@ -83,6 +84,43 @@ export default function SolutionsPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Future Product Branding Architecture (planned divisions only) */}
+        <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
+          <div className="rounded-3xl border border-[#E5EAF0] bg-[#F5F8FA] p-6 sm:p-10 space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <Badge variant="neutral" className="mb-2 bg-white">
+                  Future Product Branding Architecture
+                </Badge>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#123653]">
+                  Planned Divisions Under {COMPANY_CONFIG.brandName}
+                </h2>
+                <p className="mt-2 text-sm text-[#52606F]">
+                  Conceptual product-line architecture prepared for future expansion by{" "}
+                  {COMPANY_CONFIG.companyName}. These divisions are planned concepts only and are
+                  not yet launched as standalone products.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {COMPANY_CONFIG.plannedProductDivisions.map((div) => (
+                <div
+                  key={div.name}
+                  className="rounded-2xl border border-[#E5EAF0] bg-white p-5 flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-[#123653]">{div.name}</span>
+                  </div>
+                  <Badge variant="neutral" className="w-fit text-[10px]">
+                    {div.status} · Not Launched
+                  </Badge>
+                  <p className="text-xs leading-relaxed text-[#52606F] mt-1">{div.focus}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
     </div>

@@ -85,7 +85,7 @@ export function Navbar({ tagline }: { tagline?: string }) {
         <Link
           href="/"
           className="inline-flex items-center rounded-lg py-1 focus-visible:outline-2"
-          aria-label="Noryvanta Global Solutions Home"
+          aria-label="NORYVANTA Home"
         >
           <BrandLogo variant="full" size="md" priority className="hidden sm:inline-flex" />
           <BrandLogo variant="full" size="sm" priority className="inline-flex sm:hidden" />

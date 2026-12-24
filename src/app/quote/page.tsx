@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 export const metadata: Metadata = {
   title: "Get a Quote — Start Your Project",
   description:
-    "Submit your project scope, business type, budget range, timeline, and brief attachments to request a structured proposal from Noryvanta Global Solutions.",
+    "Submit your project scope, business type, budget range, timeline, and brief attachments to request a structured proposal from NORYVANTA (Noryvanta Global Private Limited).",
 };
 
 export default function QuotePage() {
