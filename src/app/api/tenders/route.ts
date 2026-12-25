@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getPublishedTenders } from "@/lib/data";
-import { requireStaff, recordAuditLog } from "@/lib/auth";
+import { requirePermission, recordAuditLog } from "@/lib/auth";
 import { tenderSchema } from "@/lib/validations";
 import { slugify } from "@/lib/utils";
 import { getClientIp, verifyCsrfOrigin } from "@/lib/security";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -23,14 +24,13 @@ export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const staff = await requireStaff();
+  const staff = await requirePermission("manage_tenders");
   if (!staff) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    return NextResponse.json({ error: "Tender management permission required." }, { status: 403 });
   }
 
   try {
-    const body = await req.json();
-    const parsed = tenderSchema.safeParse(body);
+    const parsed = tenderSchema.safeParse(await parseJsonBody(req));
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid tender data." },
@@ -41,8 +41,6 @@ export async function POST(req: NextRequest) {
     const d = parsed.data;
     const baseSlug = slugify(d.title) || "tender";
     const slug = `${baseSlug}-${slugify(d.referenceNumber)}`;
-
-    // Enforce: only SUPER_ADMIN or ADMIN may flag a tender as verified
     const canVerify = staff.role === "SUPER_ADMIN" || staff.role === "ADMIN";
     const isVerified = canVerify ? d.isVerified : false;
 
@@ -81,10 +79,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ tender: created }, { status: 201 });
   } catch (err) {
-    console.error("Create tender error:", err);
-    return NextResponse.json(
-      { error: "Unable to create tender. Reference number may already exist." },
-      { status: 400 }
-    );
+    return handleApiError(err, "Unable to create tender. Reference number may already exist.");
   }
 }

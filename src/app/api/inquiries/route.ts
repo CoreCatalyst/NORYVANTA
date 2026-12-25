@@ -7,21 +7,26 @@ import {
   hashIp,
   verifyCsrfOrigin,
 } from "@/lib/security";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function GET() {
-  const staff = await requireStaff();
-  if (!staff) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Admin permission required." }, { status: 403 });
   }
-  const inquiries = await prisma.inquiry.findMany({
-    orderBy: { createdAt: "desc" },
-    include: {
-      attachment: { select: { id: true, originalName: true, sizeBytes: true } },
-    },
-    take: 200,
-  });
-  return NextResponse.json({ inquiries });
+  try {
+    const inquiries = await prisma.inquiry.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        attachment: { select: { id: true, originalName: true, sizeBytes: true } },
+      },
+      take: 200,
+    });
+    return NextResponse.json({ inquiries });
+  } catch (err) {
+    return handleApiError(err, "Unable to load inquiries.");
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -39,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await parseJsonBody(req);
     const parsed = contactInquirySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -52,6 +57,21 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const recentDuplicate = await prisma.inquiry.findFirst({
+      where: {
+        email: d.email.toLowerCase(),
+        subject: d.subject,
+        createdAt: { gte: new Date(Date.now() - 60 * 1000) },
+      },
+      select: { id: true },
+    });
+    if (recentDuplicate) {
+      return NextResponse.json(
+        { error: "A duplicate inquiry was just received. Please wait a minute before resubmitting." },
+        { status: 409 }
+      );
+    }
+
     if (d.attachmentId) {
       const file = await prisma.uploadedFile.findUnique({ where: { id: d.attachmentId } });
       if (!file || file.category !== "inquiry") {
@@ -90,13 +110,9 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error("Inquiry error:", err);
-    return NextResponse.json(
-      {
-        error:
-          "Unable to save your inquiry right now. Please confirm PostgreSQL is connected.",
-      },
-      { status: 503 }
+    return handleApiError(
+      err,
+      "Unable to save your inquiry right now. Please confirm PostgreSQL is connected."
     );
   }
 }

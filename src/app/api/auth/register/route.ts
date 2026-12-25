@@ -9,6 +9,7 @@ import {
   verifyCsrfOrigin,
 } from "@/lib/security";
 import { createSession, recordAuditLog } from "@/lib/auth";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await parseJsonBody(req);
     const parsed = registerClientSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -73,10 +74,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
-    console.error("Register error:", err);
-    return NextResponse.json(
-      { error: "Unable to create account. Ensure PostgreSQL is connected." },
-      { status: 503 }
-    );
+    return handleApiError(err, "Unable to create account. Ensure PostgreSQL is connected.");
   }
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog, requirePermission } from "@/lib/auth";
 import { verifyCsrfOrigin } from "@/lib/security";
+import { handleApiError } from "@/lib/api-error";
 
 export async function DELETE(
   req: NextRequest,
@@ -14,13 +15,17 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
   const { id } = await context.params;
-  await prisma.vaultDocument.delete({ where: { id } });
-  await recordAuditLog({
-    actorId: user.id,
-    actorEmail: user.email,
-    action: "VAULT_DOCUMENT_DELETED",
-    entityType: "VaultDocument",
-    entityId: id,
-  });
-  return NextResponse.json({ ok: true });
+  try {
+    await prisma.vaultDocument.delete({ where: { id } });
+    await recordAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: "VAULT_DOCUMENT_DELETED",
+      entityType: "VaultDocument",
+      entityId: id,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return handleApiError(err, "Unable to delete vault document.");
+  }
 }

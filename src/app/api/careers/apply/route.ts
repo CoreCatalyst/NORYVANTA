@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jobApplicationSchema } from "@/lib/validations";
 import { checkRateLimit, getClientIp, verifyCsrfOrigin } from "@/lib/security";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await parseJsonBody(req);
     const parsed = jobApplicationSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -70,10 +71,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error("Application error:", err);
-    return NextResponse.json(
-      { error: "Unable to submit application. Ensure PostgreSQL is connected." },
-      { status: 503 }
-    );
+    return handleApiError(err, "Unable to submit application. Ensure PostgreSQL is connected.");
   }
 }

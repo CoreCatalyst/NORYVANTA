@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getArticleBySlug } from "@/lib/data";
 import { formatDate, humanizeEnum } from "@/lib/utils";
+import { safeJsonLd } from "@/lib/api-error";
 
 export async function generateMetadata({
   params,
@@ -42,7 +43,7 @@ export default async function ArticleDetailPage({
     <div className="bg-white">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <section className="border-b border-[#E5EAF0] bg-[#F5F8FA] py-12">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">

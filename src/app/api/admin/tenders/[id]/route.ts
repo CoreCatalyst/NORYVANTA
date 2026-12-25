@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, recordAuditLog } from "@/lib/auth";
+import { requirePermission, recordAuditLog } from "@/lib/auth";
 import { tenderSchema } from "@/lib/validations";
 import { getClientIp, verifyCsrfOrigin } from "@/lib/security";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function PATCH(
   req: NextRequest,
@@ -11,19 +12,24 @@ export async function PATCH(
   if (!verifyCsrfOrigin(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const staff = await requireStaff();
+  const staff = await requirePermission("manage_tenders");
   if (!staff) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    return NextResponse.json({ error: "Tender management permission required." }, { status: 403 });
   }
 
   const { id } = await context.params;
   try {
-    const body = await req.json();
+    const body = (await parseJsonBody(req)) as Record<string, unknown>;
 
-    // Quick status / publish / verify toggles
-    if (body.quickAction === "addUpdate" && typeof body.title === "string" && typeof body.note === "string") {
+    if (
+      body.quickAction === "addUpdate" &&
+      typeof body.title === "string" &&
+      typeof body.note === "string" &&
+      body.title.trim().length >= 3 &&
+      body.note.trim().length >= 3
+    ) {
       const update = await prisma.tenderUpdate.create({
-        data: { tenderId: id, title: body.title.trim(), note: body.note.trim() },
+        data: { tenderId: id, title: body.title.trim().slice(0, 160), note: body.note.trim().slice(0, 2000) },
       });
       await recordAuditLog({
         actorId: staff.id,
@@ -81,8 +87,7 @@ export async function PATCH(
 
     return NextResponse.json({ tender: updated });
   } catch (err) {
-    console.error("Update tender error:", err);
-    return NextResponse.json({ error: "Unable to update tender." }, { status: 400 });
+    return handleApiError(err, "Unable to update tender.");
   }
 }
 
@@ -93,9 +98,9 @@ export async function DELETE(
   if (!verifyCsrfOrigin(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const staff = await requireStaff();
-  if (!staff || staff.role === "EDITOR") {
-    return NextResponse.json({ error: "Admin permission required." }, { status: 403 });
+  const staff = await requirePermission("manage_tenders");
+  if (!staff || (staff.role !== "SUPER_ADMIN" && staff.role !== "ADMIN")) {
+    return NextResponse.json({ error: "Admin permission required to delete tenders." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -110,7 +115,7 @@ export async function DELETE(
       ipAddress: getClientIp(req),
     });
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Tender not found." }, { status: 404 });
+  } catch (err) {
+    return handleApiError(err, "Tender not found.");
   }
 }

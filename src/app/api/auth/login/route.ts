@@ -8,6 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/security";
 import { createSession, recordAuditLog } from "@/lib/auth";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await parseJsonBody(req);
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -34,6 +35,14 @@ export async function POST(req: NextRequest) {
     }
 
     const email = parsed.data.email.toLowerCase();
+    const acctLimit = checkRateLimit(`login-acct:${email}`, 5, 15 * 60 * 1000);
+    if (!acctLimit.allowed) {
+      return NextResponse.json(
+        { error: `Account temporarily throttled. Try again in ${acctLimit.retryAfterSeconds}s.` },
+        { status: 429 }
+      );
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.isActive) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
@@ -69,13 +78,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("Login error:", err);
-    return NextResponse.json(
-      {
-        error:
-          "Unable to sign in right now. Verify PostgreSQL is running and configured in .env.",
-      },
-      { status: 503 }
+    return handleApiError(
+      err,
+      "Unable to sign in right now. Verify PostgreSQL is running and configured in .env."
     );
   }
 }

@@ -8,6 +8,7 @@ import {
   verifyCsrfOrigin,
 } from "@/lib/security";
 import { getSiteUrl } from "@/lib/company-config";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await parseJsonBody(req);
     const parsed = newsletterSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -74,10 +75,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error("Newsletter error:", err);
-    return NextResponse.json(
-      { error: "Subscription unavailable right now. Ensure PostgreSQL is connected." },
-      { status: 503 }
-    );
+    return handleApiError(err, "Subscription unavailable right now. Ensure PostgreSQL is connected.");
   }
 }

@@ -18,7 +18,9 @@ export default async function TenderOpsPage() {
     redirect("/admin/login");
   }
 
-  const [profile, tenders, vaultDocs, notifications, rfps] = await Promise.all([
+  let payload: Parameters<typeof TenderOpsWorkspace>[0]["data"] | null = null;
+  try {
+    const [profile, tenders, vaultDocs, notifications, rfps] = await Promise.all([
     prisma.companyEligibilityProfile.findUnique({ where: { id: "default" } }),
     prisma.governmentTender.findMany({
       orderBy: { closingDate: "asc" },
@@ -61,9 +63,7 @@ export default async function TenderOpsPage() {
       scanStatus: d.file.scanStatus,
     }));
 
-  return (
-    <TenderOpsWorkspace
-      data={{
+    payload = {
         user: {
           id: user.id,
           email: user.email,
@@ -159,7 +159,21 @@ export default async function TenderOpsPage() {
           closingDate: r.closingDate ? r.closingDate.toISOString() : null,
           inquiryCount: r._count.inquiries,
         })),
-      }}
-    />
-  );
+      };
+  } catch {
+    payload = null;
+  }
+
+  if (!payload) {
+    return (
+      <div className="mx-auto max-w-xl px-6 py-24 text-center space-y-3">
+        <h1 className="text-2xl font-bold text-[#123653]">Database Unavailable</h1>
+        <p className="text-sm text-[#52606F]">
+          PostgreSQL is not reachable. Confirm <code className="font-mono">DATABASE_URL</code> is configured in <code className="font-mono">.env</code> and run <code className="font-mono">npm run db:push</code>.
+        </p>
+      </div>
+    );
+  }
+
+  return <TenderOpsWorkspace data={payload} />;
 }

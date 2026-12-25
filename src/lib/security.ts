@@ -54,32 +54,56 @@ export function getClientIp(req: Request | NextRequest): string {
 }
 
 export function hashIp(ip: string): string {
-  const salt = process.env.SESSION_SECRET || "noryvanta-dev-salt";
-  return crypto.createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 16);
+  const salt = process.env.SESSION_SECRET;
+  if (!salt && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET must be set in production.");
+  }
+  return crypto
+    .createHash("sha256")
+    .update(`${salt || "noryvanta-dev-salt"}:${ip}`)
+    .digest("hex")
+    .slice(0, 16);
 }
 
 export function verifyCsrfOrigin(req: Request | NextRequest): boolean {
   const method = req.method.toUpperCase();
   if (["GET", "HEAD", "OPTIONS"].includes(method)) return true;
 
-  const origin = req.headers.get("origin");
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite === "cross-site") return false;
+
   const host = req.headers.get("host");
-  if (!origin) {
-    // Allow non-browser same-host API clients only if Sec-Fetch-Site isn't cross-site
-    const fetchSite = req.headers.get("sec-fetch-site");
-    if (fetchSite && fetchSite === "cross-site") return false;
-    return true;
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  let configuredHost = "";
+  if (configured) {
+    try {
+      configuredHost = new URL(configured).host;
+    } catch {
+      configuredHost = "";
+    }
   }
 
-  try {
-    const originHost = new URL(origin).host;
-    if (host && originHost === host) return true;
-    const configured = process.env.NEXT_PUBLIC_SITE_URL;
-    if (configured && originHost === new URL(configured).host) return true;
-    return false;
-  } catch {
-    return false;
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host;
+      return Boolean((host && originHost === host) || (configuredHost && originHost === configuredHost));
+    } catch {
+      return false;
+    }
   }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      const refHost = new URL(referer).host;
+      return Boolean((host && refHost === host) || (configuredHost && refHost === configuredHost));
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export function generateSecureToken(bytes = 32): string {
@@ -87,8 +111,14 @@ export function generateSecureToken(bytes = 32): string {
 }
 
 export function hashToken(token: string): string {
-  const secret = process.env.SESSION_SECRET || "dev-only-change-in-production-noryvanta";
-  return crypto.createHmac("sha256", secret).update(token).digest("hex");
+  const secret = process.env.SESSION_SECRET;
+  if ((!secret || secret.length < 16) && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET (min 16 chars, recommended 32+ bytes hex) must be configured in production.");
+  }
+  return crypto
+    .createHmac("sha256", secret || "dev-only-change-in-production-noryvanta")
+    .update(token)
+    .digest("hex");
 }
 
 export async function hashPassword(password: string): Promise<string> {

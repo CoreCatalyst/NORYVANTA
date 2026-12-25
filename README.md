@@ -103,6 +103,15 @@ npm run build
 
 ---
 
+## Documentation
+- [Technical Audit & Architecture Blueprint](./documentation/TECHNICAL_AUDIT_AND_ARCHITECTURE.md)
+- [Installation Guide](./INSTALLATION.md)
+- [Environment Setup](./ENVIRONMENT_SETUP.md)
+- [Database Setup](./DATABASE_SETUP.md) · [Migrations & Recovery](./DATABASE_MIGRATION.md)
+- [API Documentation](./API_DOCUMENTATION.md)
+- [Security Policy & Audit Notes](./SECURITY.md)
+- [Deployment Guide](./DEPLOYMENT.md)
+
 ## Production Deployment Notes
 
 1. Provision a managed PostgreSQL database (Supabase, Neon, RDS, Railway, etc.).

@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  Users,
   Wrench,
   BookOpen,
 } from "lucide-react";
@@ -163,6 +164,15 @@ export interface AdminBootstrapData {
     fileId: string;
     publishedAt: string;
   } | null;
+  users: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    companyName: string | null;
+    isActive: boolean;
+    lastLoginAt: string | null;
+  }[];
   auditLogs: {
     id: string;
     actorEmail: string;
@@ -184,6 +194,7 @@ type TabKey =
   | "profile"
   | "social"
   | "settings"
+  | "security"
   | "audit";
 
 const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -197,6 +208,7 @@ const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ className?
   { key: "profile", label: "Company PDF", icon: FileText },
   { key: "social", label: "Social Media", icon: Share2 },
   { key: "settings", label: "Settings & SEO", icon: Settings },
+  { key: "security", label: "Users & Security", icon: Users },
   { key: "audit", label: "Audit Logs", icon: History },
 ];
 
@@ -258,6 +270,7 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
 
   // --- Settings State ---
   const [settingsForm, setSettingsForm] = useState<SiteSettingsDTO>(data.settings);
+  const [pwdForm, setPwdForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
 
   // --- Policy Edit State ---
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>(data.policies[0]?.id || "");
@@ -551,7 +564,11 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                           <button
                             type="button"
                             aria-label="Delete inquiry"
-                            onClick={() => apiMutate(`/api/admin/inquiries/${inq.id}`, "DELETE", undefined, "Inquiry removed.")}
+                            onClick={() => {
+                              if (window.confirm(`Permanently delete inquiry "${inq.subject}"?`)) {
+                                apiMutate(`/api/admin/inquiries/${inq.id}`, "DELETE", undefined, "Inquiry removed.");
+                              }
+                            }}
                             className="rounded-lg p-1.5 text-red-700 hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -715,7 +732,11 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                       <button
                         type="button"
                         aria-label="Delete tender"
-                        onClick={() => apiMutate(`/api/admin/tenders/${t.id}`, "DELETE", undefined, "Tender deleted.")}
+                        onClick={() => {
+                          if (window.confirm(`Permanently delete tender "${t.title}"?`)) {
+                            apiMutate(`/api/admin/tenders/${t.id}`, "DELETE", undefined, "Tender deleted.");
+                          }
+                        }}
                         className="ml-auto rounded-lg p-1.5 text-red-700 hover:bg-red-50 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -766,7 +787,16 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                         {j.isActive ? "Close" : "Reopen"}
                       </Button>
                       {isAdmin && (
-                        <button type="button" onClick={() => apiMutate(`/api/admin/jobs/${j.id}`, "DELETE", undefined, "Deleted.")} className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer" aria-label="Delete job">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Permanently delete job posting "${j.title}"?`)) {
+                              apiMutate(`/api/admin/jobs/${j.id}`, "DELETE", undefined, "Deleted.");
+                            }
+                          }}
+                          className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                          aria-label="Delete job"
+                        >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
@@ -844,7 +874,16 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
                       {a.status === "PUBLISHED" ? "Unpublish" : "Publish"}
                     </Button>
                     {isAdmin && (
-                      <button type="button" onClick={() => apiMutate(`/api/admin/articles/${a.id}`, "DELETE", undefined, "Deleted.")} className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer" aria-label="Delete article">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Permanently delete article "${a.title}"?`)) {
+                            apiMutate(`/api/admin/articles/${a.id}`, "DELETE", undefined, "Deleted.");
+                          }
+                        }}
+                        className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                        aria-label="Delete article"
+                      >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     )}
@@ -1231,6 +1270,158 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
             ) : (
               <p className="text-xs text-[#52606F]">Admin role required to update global settings.</p>
             )}
+          </div>
+        )}
+
+        {/* TAB: USERS & SECURITY */}
+        {tab === "security" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={async (e: FormEvent) => {
+                e.preventDefault();
+                if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+                  notify("err", "New passwords do not match.");
+                  return;
+                }
+                const ok = await apiMutate(
+                  "/api/auth/change-password",
+                  "POST",
+                  {
+                    currentPassword: pwdForm.currentPassword,
+                    newPassword: pwdForm.newPassword,
+                  },
+                  "Password updated and other sessions revoked."
+                );
+                if (ok) setPwdForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+              }}
+              className="lg:col-span-4 rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-3 h-fit"
+            >
+              <h2 className="text-lg font-bold text-[#123653]">Change My Password</h2>
+              <p className="text-xs text-[#52606F]">
+                Updating your password immediately revokes all other active sessions.
+              </p>
+              <div className="space-y-1">
+                <Label>Current Password</Label>
+                <Input
+                  type="password"
+                  required
+                  value={pwdForm.currentPassword}
+                  onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>New Password</Label>
+                <Input
+                  type="password"
+                  required
+                  placeholder="Min 10 chars, upper, lower, digit"
+                  value={pwdForm.newPassword}
+                  onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Confirm New Password</Label>
+                <Input
+                  type="password"
+                  required
+                  value={pwdForm.confirmPassword}
+                  onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
+                />
+              </div>
+              <Button type="submit" disabled={busy} className="w-full">
+                Update Password
+              </Button>
+            </form>
+
+            <div className="lg:col-span-8 rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-[#123653]">Users & Role Management</h2>
+                <Badge variant="neutral">{data.users.length} accounts</Badge>
+              </div>
+              {!isAdmin ? (
+                <p className="text-xs text-[#52606F]">Admin role required to manage user roles.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E5EAF0] text-[#52606F]">
+                      <tr>
+                        <th className="py-2 pr-3 font-semibold">User</th>
+                        <th className="py-2 pr-3 font-semibold">Role</th>
+                        <th className="py-2 pr-3 font-semibold">Status</th>
+                        <th className="py-2 pr-3 font-semibold">Last Login</th>
+                        <th className="py-2 font-semibold">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5EAF0]">
+                      {data.users.map((u) => {
+                        const isSelf = u.id === data.user.id;
+                        return (
+                          <tr key={u.id}>
+                            <td className="py-2.5 pr-3">
+                              <p className="font-bold text-[#123653]">{u.name}</p>
+                              <p className="text-[#52606F]">{u.email}</p>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <select
+                                aria-label={`Role for ${u.email}`}
+                                disabled={isSelf || busy || (u.role === "SUPER_ADMIN" && data.user.role !== "SUPER_ADMIN")}
+                                value={u.role}
+                                onChange={(e) => {
+                                  if (window.confirm(`Change role for ${u.email} to ${e.target.value}? Active sessions will be revoked.`)) {
+                                    apiMutate(`/api/admin/users/${u.id}`, "PATCH", { role: e.target.value }, "User role updated.");
+                                  }
+                                }}
+                                className="h-8 rounded-lg border border-[#E5EAF0] bg-white px-2 text-xs font-semibold"
+                              >
+                                {[
+                                  "SUPER_ADMIN",
+                                  "DIRECTOR",
+                                  "ADMIN",
+                                  "TENDER_MANAGER",
+                                  "TENDER_EXECUTIVE",
+                                  "FINANCE_MANAGER",
+                                  "DOCUMENT_MANAGER",
+                                  "EDITOR",
+                                  "VIEWER",
+                                  "CLIENT",
+                                ].map((r) => (
+                                  <option key={r} value={r}>{r}</option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <Badge variant={u.isActive ? "success" : "danger"}>
+                                {u.isActive ? "Active" : "Disabled"}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 pr-3 text-[#52606F] whitespace-nowrap">
+                              {u.lastLoginAt ? formatDate(u.lastLoginAt) : "Never"}
+                            </td>
+                            <td className="py-2.5">
+                              {!isSelf && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busy || (u.role === "SUPER_ADMIN" && data.user.role !== "SUPER_ADMIN")}
+                                  onClick={() => {
+                                    const verb = u.isActive ? "deactivate" : "reactivate";
+                                    if (window.confirm(`Are you sure you want to ${verb} ${u.email}?`)) {
+                                      apiMutate(`/api/admin/users/${u.id}`, "PATCH", { isActive: !u.isActive }, "User status updated.");
+                                    }
+                                  }}
+                                >
+                                  {u.isActive ? "Deactivate" : "Activate"}
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

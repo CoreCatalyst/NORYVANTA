@@ -12,6 +12,7 @@ import {
   isCinPendingVerification,
 } from "@/lib/company-config";
 import { getActiveSocialProfiles } from "@/lib/social-config";
+import { safeJsonLd } from "@/lib/api-error";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -161,7 +162,7 @@ export default async function RootLayout({
         </a>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
         />
         <Navbar tagline={settings.tagline} />
         <main id="main-content" className="flex-1">

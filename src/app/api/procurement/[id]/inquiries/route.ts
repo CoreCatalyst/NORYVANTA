@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, verifyCsrfOrigin } from "@/lib/security";
+import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 const schema = z.object({
   companyName: z.string().trim().min(2).max(140),
@@ -26,32 +27,42 @@ export async function POST(
     return NextResponse.json({ error: "Too many submissions." }, { status: 429 });
   }
 
-  const { id } = await context.params;
-  const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) {
+  try {
+    const { id } = await context.params;
+    const parsed = schema.safeParse(await parseJsonBody(req));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Please review highlighted fields." },
+        { status: 400 }
+      );
+    }
+    const d = parsed.data;
+    const notice = await prisma.procurementNotice.findFirst({
+      where: { id, isPublished: true, status: "OPEN" },
+    });
+    if (!notice) {
+      return NextResponse.json(
+        { error: "Procurement notice is not accepting responses." },
+        { status: 404 }
+      );
+    }
+    const created = await prisma.vendorInquiry.create({
+      data: {
+        noticeId: notice.id,
+        companyName: d.companyName,
+        contactName: d.contactName,
+        email: d.email.toLowerCase(),
+        phone: d.phone || null,
+        gstin: d.gstin || null,
+        proposalMsg: d.proposalMsg,
+      },
+      select: { id: true, status: true },
+    });
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Please review highlighted fields." },
-      { status: 400 }
+      { inquiry: created, message: "Vendor response submitted." },
+      { status: 201 }
     );
+  } catch (err) {
+    return handleApiError(err, "Unable to submit vendor inquiry.");
   }
-  const d = parsed.data;
-  const notice = await prisma.procurementNotice.findFirst({
-    where: { id, isPublished: true, status: "OPEN" },
-  });
-  if (!notice) {
-    return NextResponse.json({ error: "Procurement notice is not accepting responses." }, { status: 404 });
-  }
-  const created = await prisma.vendorInquiry.create({
-    data: {
-      noticeId: notice.id,
-      companyName: d.companyName,
-      contactName: d.contactName,
-      email: d.email.toLowerCase(),
-      phone: d.phone || null,
-      gstin: d.gstin || null,
-      proposalMsg: d.proposalMsg,
-    },
-    select: { id: true, status: true },
-  });
-  return NextResponse.json({ inquiry: created, message: "Vendor response submitted." }, { status: 201 });
 }

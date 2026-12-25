@@ -824,7 +824,16 @@ export function TenderOpsWorkspace({ data }: { data: TenderOpsBootstrap }) {
                         </Button>
                       )}
                       {can("manage_vault") && (
-                        <button type="button" onClick={() => mutate(`/api/tender-ops/vault/${doc.id}`, "DELETE", undefined, "Vault record removed.")} className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer" aria-label="Delete vault document">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Permanently delete vault document "${doc.title}"?`)) {
+                              mutate(`/api/tender-ops/vault/${doc.id}`, "DELETE", undefined, "Vault record removed.");
+                            }
+                          }}
+                          className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                          aria-label="Delete vault document"
+                        >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}

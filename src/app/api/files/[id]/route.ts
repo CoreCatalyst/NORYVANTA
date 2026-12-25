@@ -57,12 +57,13 @@ export async function GET(
 
     const rawBytes = await fs.readFile(targetPath);
     const bytes = file.isEncrypted ? decryptVaultBuffer(rawBytes) : rawBytes;
+    const safeHeaderName = file.originalName.replace(/["\\\r\n]/g, "_").slice(0, 120) || "document";
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
         "Content-Type": file.mimeType,
         "Content-Length": String(bytes.byteLength),
-        "Content-Disposition": `attachment; filename="${file.originalName}"`,
+        "Content-Disposition": `attachment; filename="${safeHeaderName}"`,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": file.isPublic && file.category !== "vault" ? "public, max-age=3600" : "private, no-store",
       },
