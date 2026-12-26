@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAuditLog, requireStaff } from "@/lib/auth";
 import { issueOtpChallenge, verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
+import { renderSecurityNoticeEmail } from "@/lib/email-templates";
 import { getClientIp, verifyCsrfOrigin, verifyPassword } from "@/lib/security";
 import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
@@ -257,17 +258,19 @@ export async function POST(req: NextRequest) {
       });
 
       if (isSmtpConfigured()) {
+        const oldNotice = renderSecurityNoticeEmail({
+          heading: "Account Email Changed",
+          subject: "NORYVANTA Security Notice — Account Email Changed",
+          summary: `Your NORYVANTA administrator account email was updated from ${oldEmail} to ${updated.email}.`,
+        });
+        const newNotice = renderSecurityNoticeEmail({
+          heading: "New Account Email Verified",
+          subject: "NORYVANTA Security Notice — New Email Confirmed",
+          summary: `Your email address ${updated.email} has been verified and attached to your NORYVANTA administrator account.`,
+        });
         await Promise.all([
-          sendEmail({
-            to: oldEmail,
-            subject: "NORYVANTA Security Notice: Account Email Changed",
-            text: `Your NORYVANTA admin account email was changed to ${updated.email}. If you did not authorize this change, contact security immediately.`,
-          }),
-          sendEmail({
-            to: updated.email,
-            subject: "NORYVANTA Security Notice: New Account Email Verified",
-            text: `Your NORYVANTA admin account email has been updated and verified as ${updated.email}.`,
-          }),
+          sendEmail({ to: oldEmail, ...oldNotice }),
+          sendEmail({ to: updated.email, ...newNotice }),
         ]);
       }
 

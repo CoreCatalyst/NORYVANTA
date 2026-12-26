@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser, recordAuditLog, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
+import { renderSecurityNoticeEmail } from "@/lib/email-templates";
 import {
   checkRateLimit,
   getClientIp,
@@ -114,12 +115,13 @@ export async function POST(req: NextRequest) {
     });
 
     if (isSmtpConfigured()) {
-      await sendEmail({
-        to: user.email,
-        subject: "NORYVANTA Security Notice: Password Changed",
-        text:
-          "Your NORYVANTA password was updated and all other active sessions were revoked. If you did not perform this change, reset your password immediately.",
+      const notice = renderSecurityNoticeEmail({
+        heading: "Password Changed Successfully",
+        subject: "NORYVANTA Security Notice — Password Changed",
+        summary:
+          "Your local NORYVANTA password was updated and all other active sessions were immediately revoked.",
       });
+      await sendEmail({ to: user.email, ...notice });
     }
 
     return NextResponse.json({

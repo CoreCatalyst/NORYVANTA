@@ -80,6 +80,7 @@ interface SecurityState {
   capabilities: {
     smtpConfigured: boolean;
     googleOAuthConfigured: boolean;
+    googleRedirectUri?: string;
   };
 }
 
@@ -323,7 +324,7 @@ export function AdminSecurityPanel() {
               className="space-y-3"
             >
               <div className="space-y-1">
-                <Label htmlFor="sec-new-email">New Email Address *</Label>
+                <Label htmlFor="sec-new-email">New Email Address * <span className="font-normal text-[#52606F]">(keep current email to update username only)</span></Label>
                 <Input
                   id="sec-new-email"
                   type="email"
@@ -597,9 +598,16 @@ export function AdminSecurityPanel() {
               Link Google Account
             </a>
           ) : (
-            <p className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-3 text-xs text-[#52606F]">
-              Google OAuth is ready in code but awaiting <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">.env</code>.
-            </p>
+            <div className="rounded-xl border border-[#E5EAF0] bg-[#F5F8FA] p-3 text-xs text-[#52606F] space-y-1.5">
+              <p>
+                Google OAuth is ready in code but awaiting <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">.env</code>.
+              </p>
+              {state.capabilities.googleRedirectUri && (
+                <p>
+                  Authorized Redirect URI: <code className="font-mono break-all text-[#123653]">{state.capabilities.googleRedirectUri}</code>
+                </p>
+              )}
+            </div>
           )}
         </div>
 

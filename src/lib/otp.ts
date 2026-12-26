@@ -3,6 +3,7 @@ import type { OtpPurpose, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, hashIp } from "@/lib/security";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
+import { renderOtpEmail } from "@/lib/email-templates";
 import { recordAuditLog } from "@/lib/auth";
 
 export const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
@@ -38,23 +39,6 @@ function constantTimeHexEqual(a: string, b: string): boolean {
   }
 }
 
-function purposeLabel(purpose: OtpPurpose): string {
-  switch (purpose) {
-    case "EMAIL_CHANGE_CURRENT":
-      return "Verify Your Current Email Address";
-    case "EMAIL_CHANGE_NEW":
-      return "Verify Your New Email Address";
-    case "PASSWORD_CHANGE":
-      return "Confirm Admin Password Change";
-    case "PASSWORD_RESET":
-      return "Reset Your NORYVANTA Password";
-    case "ADMIN_LOGIN_2FA":
-      return "Two-Step Verification Sign-In Code";
-    case "OAUTH_LINK":
-      return "Confirm Google Account Linking";
-  }
-}
-
 export interface IssueOtpResult {
   sent: boolean;
   errorCode?:
@@ -74,6 +58,7 @@ export async function issueOtpChallenge(params: {
   ip: string;
   metadata?: Prisma.InputJsonValue;
   skipEmailSendIfMissingUser?: boolean;
+  emailVariant?: "login" | "2fa" | "toggle";
 }): Promise<IssueOtpResult> {
   const email = params.targetEmail.trim().toLowerCase();
   const ipHash = hashIp(params.ip);
@@ -185,30 +170,12 @@ export async function issueOtpChallenge(params: {
     },
   });
 
-  const subject = `NORYVANTA Security Code: ${purposeLabel(params.purpose)}`;
-  const text = [
-    `Hello,`,
-    ``,
-    `Your NORYVANTA one-time verification code is: ${code}`,
-    ``,
-    `Purpose: ${purposeLabel(params.purpose)}`,
-    `This code expires in 5 minutes and can only be used once.`,
-    ``,
-    `If you did not request this code, ignore this message and review your account security.`,
-    ``,
-    `— NORYVANTA (Noryvanta Global Private Limited)`,
-  ].join("\n");
-
-  const html = `
-    <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #E5EAF0;border-radius:12px;color:#172D42;">
-      <p style="font-size:12px;font-weight:700;letter-spacing:0.08em;color:#0E7886;margin:0 0 8px;">NORYVANTA SECURITY</p>
-      <h2 style="font-size:20px;margin:0 0 12px;color:#123653;">${purposeLabel(params.purpose)}</h2>
-      <p style="font-size:14px;line-height:1.5;margin:0 0 16px;">Use this single-use verification code within <strong>5 minutes</strong>:</p>
-      <div style="font-size:28px;font-weight:800;letter-spacing:0.28em;text-align:center;padding:16px;background:#F5F8FA;border:1px solid #E5EAF0;border-radius:10px;color:#123653;">${code}</div>
-      <p style="font-size:12px;color:#52606F;margin:16px 0 0;">If you did not request this code, you can safely ignore this email.</p>
-      <p style="font-size:11px;color:#6B7785;margin:16px 0 0;">Operated by Noryvanta Global Private Limited</p>
-    </div>
-  `;
+  const { subject, text, html } = renderOtpEmail({
+    purpose: params.purpose,
+    code,
+    expiryMinutes: Math.round(OTP_EXPIRY_MS / 60000),
+    variant: params.emailVariant,
+  });
 
   const sent = await sendEmail({ to: email, subject, text, html });
   if (!sent.sent) {

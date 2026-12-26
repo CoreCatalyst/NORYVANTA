@@ -18,6 +18,21 @@ export function getGoogleRedirectUri(reqOrigin?: string): string {
   return `${base.replace(/\/$/, "")}/api/auth/oauth/google/callback`;
 }
 
+export function getGoogleOAuthDiagnostics(reqOrigin?: string): {
+  configured: boolean;
+  redirectUri: string;
+  missing: string[];
+} {
+  const missing: string[] = [];
+  if (!process.env.GOOGLE_CLIENT_ID?.trim()) missing.push("GOOGLE_CLIENT_ID");
+  if (!process.env.GOOGLE_CLIENT_SECRET?.trim()) missing.push("GOOGLE_CLIENT_SECRET");
+  return {
+    configured: missing.length === 0,
+    redirectUri: getGoogleRedirectUri(reqOrigin),
+    missing,
+  };
+}
+
 export function sanitizeRedirectPath(input: string | null | undefined, fallback = "/admin"): string {
   if (!input || !input.startsWith("/") || input.startsWith("//") || input.includes("\\")) {
     return fallback;
@@ -104,6 +119,7 @@ export async function exchangeAndVerifyGoogleCode(params: {
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    signal: AbortSignal.timeout(10000),
     body: new URLSearchParams({
       code: params.code,
       client_id: clientId,
@@ -126,7 +142,8 @@ export async function exchangeAndVerifyGoogleCode(params: {
   // Server-side ID token verification via Google tokeninfo endpoint.
   // Never store access_token or refresh_token.
   const verifyRes = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(tokenData.id_token)}`
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(tokenData.id_token)}`,
+    { signal: AbortSignal.timeout(10000) }
   );
   if (!verifyRes.ok) {
     throw new Error("Google ID token verification failed.");

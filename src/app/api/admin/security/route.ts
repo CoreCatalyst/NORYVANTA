@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSessionTokenHash, requireStaff } from "@/lib/auth";
 import { isSmtpConfigured } from "@/lib/mailer";
-import { isGoogleOAuthConfigured } from "@/lib/oauth";
+import { getGoogleOAuthDiagnostics } from "@/lib/oauth";
 import { handleApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -164,7 +164,8 @@ export async function GET() {
       })),
       capabilities: {
         smtpConfigured: isSmtpConfigured(),
-        googleOAuthConfigured: isGoogleOAuthConfigured(),
+        googleOAuthConfigured: getGoogleOAuthDiagnostics().configured,
+        googleRedirectUri: getGoogleOAuthDiagnostics().redirectUri,
       },
     });
   } catch (err) {

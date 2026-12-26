@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { issueOtpChallenge, verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
+import { renderSecurityNoticeEmail } from "@/lib/email-templates";
 import {
   checkRateLimit,
   getClientIp,
@@ -160,12 +161,13 @@ export async function POST(req: NextRequest) {
       });
 
       if (isSmtpConfigured()) {
-        await sendEmail({
-          to: email,
-          subject: "NORYVANTA Security Notice: Password Reset Completed",
-          text:
-            "Your NORYVANTA password was reset via OTP verification and all existing sessions have been signed out. If this was not you, contact security immediately.",
+        const notice = renderSecurityNoticeEmail({
+          heading: "Password Reset Completed",
+          subject: "NORYVANTA Security Notice — Password Reset Completed",
+          summary:
+            "Your NORYVANTA password was reset via OTP verification and all existing sessions have been signed out.",
         });
+        await sendEmail({ to: email, ...notice });
       }
 
       return NextResponse.json({

@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         targetEmail: user.email,
         purpose: OtpPurpose.ADMIN_LOGIN_2FA,
+        emailVariant: "toggle",
         ip,
       });
       if (!otpRes.sent) {

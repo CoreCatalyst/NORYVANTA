@@ -27,33 +27,67 @@ export function isSmtpConfigured(): boolean {
   return true;
 }
 
-export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
-  if (!isSmtpConfigured()) {
-    return {
-      sent: false,
-      errorCode: "SMTP_NOT_CONFIGURED",
-      error: "SMTP email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM in .env.",
-    };
-  }
-
+function createTransporter() {
   const host = process.env.SMTP_HOST!.trim();
   const port = Number(process.env.SMTP_PORT || "587");
   const secure = process.env.SMTP_SECURE === "true" || port === 465;
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASSWORD?.trim();
+  const isLoopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    ...(user && pass ? { auth: { user, pass } } : {}),
+    // Require TLS upgrade on non-loopback port 587 connections.
+    ...(!secure && port === 587 && !isLoopback ? { requireTLS: true } : {}),
+    tls: { minVersion: "TLSv1.2" },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
+}
+
+export async function verifySmtpConnection(): Promise<{
+  ok: boolean;
+  errorCode?: "SMTP_NOT_CONFIGURED" | "SMTP_VERIFY_FAILED";
+  error?: string;
+}> {
+  if (!isSmtpConfigured()) {
+    return {
+      ok: false,
+      errorCode: "SMTP_NOT_CONFIGURED",
+      error: "SMTP environment variables are not fully configured.",
+    };
+  }
+  try {
+    const transporter = createTransporter();
+    await transporter.verify();
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      errorCode: "SMTP_VERIFY_FAILED",
+      error: "SMTP connection verification failed (credentials redacted).",
+    };
+  }
+}
+
+export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  if (!isSmtpConfigured()) {
+    return {
+      sent: false,
+      errorCode: "SMTP_NOT_CONFIGURED",
+      error:
+        "SMTP email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM in .env.",
+    };
+  }
+
   const from = process.env.SMTP_FROM!.trim();
 
   try {
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      ...(user && pass ? { auth: { user, pass } } : {}),
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
-    });
-
+    const transporter = createTransporter();
     await transporter.sendMail({
       from,
       to: input.to,
