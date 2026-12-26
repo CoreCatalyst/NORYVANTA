@@ -29,7 +29,9 @@ docker/secrets/
 secrets/
 *.secret
 
-# uploads storage
+# uploads & private administrative storage (never commit unredacted certificates)
+/storage/*
+!/storage/uploads/
 /storage/uploads/*
 !/storage/uploads/.gitkeep
 

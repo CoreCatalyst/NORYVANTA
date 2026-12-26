@@ -58,7 +58,7 @@ export const DEFAULT_SITE_SETTINGS = {
   registeredAddress: COMPANY_CONFIG.address,
   officialEmail: COMPANY_CONFIG.email,
   businessPhone: COMPANY_CONFIG.phone,
-  incorporationDate: "",
+  incorporationDate: COMPANY_CONFIG.incorporationDate,
   legalVerified: false,
   googleMapsEmbedUrl: "",
   googleMapsDirectionsUrl: businessContact.mapsUrl,

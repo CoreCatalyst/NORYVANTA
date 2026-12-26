@@ -85,6 +85,7 @@ export function Footer({
                 { label: "Insights", href: "/insights" },
                 { label: "Careers", href: "/careers" },
                 { label: "Company Profile", href: "/company-profile" },
+                { label: "Registrations & Verification", href: "/company-profile#registrations" },
                 { label: "Contact Us", href: "/contact" },
               ].map((link) => (
                 <li key={link.href}>
@@ -179,12 +180,21 @@ export function Footer({
             <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#123653]">
               Company Legal Information
             </h3>
-            {isCinPendingVerification(settings.cin) && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                CIN Pending MCA Certificate Verification
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {isCinPendingVerification(settings.cin) && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                  <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                  CIN Pending MCA Verification
+                </span>
+              )}
+              <Link
+                href="/company-profile#registrations"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E7886] hover:text-[#123653] hover:underline"
+              >
+                Registrations &amp; Verification
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             {legalRows.map((row) => {

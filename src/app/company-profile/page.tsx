@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download, FileText, ShieldAlert } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { CompanyRegistrationsSection } from "@/components/shared/company-registrations-section";
 import { PrintProfileButton } from "@/components/shared/print-profile-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,6 +187,9 @@ export default async function CompanyProfilePage() {
               ))}
             </div>
           </div>
+
+          {/* Company Registrations & Verification */}
+          <CompanyRegistrationsSection />
 
           {/* Registration & Corporate Contact */}
           <div className="rounded-2xl border border-[#E5EAF0] bg-[#F5F8FA] p-7">
