@@ -34,7 +34,7 @@ Recommended options:
    ```
 4. Place **Nginx** or **Caddy** in front with HTTPS (Let's Encrypt), `client_max_body_size 15M`, and proxy to `http://127.0.0.1:3000`.
 5. Configure DNS (`A`/`CNAME` pointing `noryvantaglobal.com` and `www` to your host).
-6. Verify `/api/health` returns `{"ok":true,"databaseConnected":true}`.
+6. Verify `/api/health` returns HTTP `200` with `{"ok":true,"status":"ok","databaseConnected":true,"schemaReady":true}` (it returns HTTP `503` when unconfigured, unreachable, or unmigrated).
 
 ## Pre-Launch Checklist
 - [ ] Replace default seeded admin & client passwords immediately.

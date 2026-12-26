@@ -4,7 +4,7 @@ Copy `.env.example` to `.env` locally (never commit `.env` to Git).
 
 | Variable | Required in Prod | Description |
 |----------|------------------|-------------|
-| `DATABASE_URL` | **Yes** | PostgreSQL URI (`postgresql://user:pass@host:5432/noryvanta?schema=public`). Add `?sslmode=require` on managed clouds. |
+| `DATABASE_URL` | **Yes** | PostgreSQL URI (`postgresql://user:pass@host:5432/noryvanta?schema=public`). Add `?sslmode=require` on managed clouds, and optional pooling limits such as `&connection_limit=10&pool_timeout=15` (if using PgBouncer transaction mode, add `&pgbouncer=true`). |
 | `SESSION_SECRET` | **Yes** | Random secret (32+ bytes hex). Production refuses fallback strings. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `NEXT_PUBLIC_SITE_URL` | **Yes** | Canonical public URL (`https://noryvantaglobal.com`). Used for canonical tags, sitemap, robots, CSRF, and JSON-LD. |
 | `NEXT_PUBLIC_SITE_NAME` | Optional | Public brand label (`NORYVANTA`). |
