@@ -39,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { LogoutButton } from "@/components/shared/logout-button";
+import { AdminSecurityPanel } from "@/components/dashboard/admin-security-panel";
 import { formatBytes, formatDate, humanizeEnum } from "@/lib/utils";
 import type { SiteSettingsDTO } from "@/lib/data";
 import { SocialLinks, SocialPlatformIcon } from "@/components/shared/social-links";
@@ -270,7 +271,6 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
 
   // --- Settings State ---
   const [settingsForm, setSettingsForm] = useState<SiteSettingsDTO>(data.settings);
-  const [pwdForm, setPwdForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
 
   // --- Policy Edit State ---
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>(data.policies[0]?.id || "");
@@ -1275,65 +1275,10 @@ export function AdminWorkspace({ data }: { data: AdminBootstrapData }) {
 
         {/* TAB: USERS & SECURITY */}
         {tab === "security" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <form
-              onSubmit={async (e: FormEvent) => {
-                e.preventDefault();
-                if (pwdForm.newPassword !== pwdForm.confirmPassword) {
-                  notify("err", "New passwords do not match.");
-                  return;
-                }
-                const ok = await apiMutate(
-                  "/api/auth/change-password",
-                  "POST",
-                  {
-                    currentPassword: pwdForm.currentPassword,
-                    newPassword: pwdForm.newPassword,
-                  },
-                  "Password updated and other sessions revoked."
-                );
-                if (ok) setPwdForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-              }}
-              className="lg:col-span-4 rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-3 h-fit"
-            >
-              <h2 className="text-lg font-bold text-[#123653]">Change My Password</h2>
-              <p className="text-xs text-[#52606F]">
-                Updating your password immediately revokes all other active sessions.
-              </p>
-              <div className="space-y-1">
-                <Label>Current Password</Label>
-                <Input
-                  type="password"
-                  required
-                  value={pwdForm.currentPassword}
-                  onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>New Password</Label>
-                <Input
-                  type="password"
-                  required
-                  placeholder="Min 10 chars, upper, lower, digit"
-                  value={pwdForm.newPassword}
-                  onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Confirm New Password</Label>
-                <Input
-                  type="password"
-                  required
-                  value={pwdForm.confirmPassword}
-                  onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
-                />
-              </div>
-              <Button type="submit" disabled={busy} className="w-full">
-                Update Password
-              </Button>
-            </form>
+          <div className="space-y-8">
+            <AdminSecurityPanel />
 
-            <div className="lg:col-span-8 rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">
+            <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-[#123653]">Users & Role Management</h2>
                 <Badge variant="neutral">{data.users.length} accounts</Badge>

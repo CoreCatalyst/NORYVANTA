@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: noryvanta-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-noryvanta}
+      POSTGRES_USER: ${POSTGRES_USER:-noryvanta_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      APP_DB_USER: ${APP_DB_USER:-noryvanta_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+    ports:
+      # Bound to loopback only; defaults to 5433 to avoid conflicting with a host PostgreSQL on 5432.
+      # When running Next.js inside Docker Compose, connect via hostname "postgres" on port 5432 instead.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18 official image declares VOLUME /var/lib/postgresql (PGDATA=/var/lib/postgresql/18/docker).
+      - noryvanta-postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init/01-create-app-user.sh:/docker-entrypoint-initdb.d/01-create-app-user.sh:ro
+    networks:
+      - noryvanta-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    shm_size: 128mb
+
+volumes:
+  noryvanta-postgres-data:
+    name: noryvanta-postgres-data
+
+networks:
+  noryvanta-internal:
+    name: noryvanta-internal
+    driver: bridge

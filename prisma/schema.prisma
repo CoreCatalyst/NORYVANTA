@@ -172,39 +172,146 @@ enum PublishStatus {
   ARCHIVED
 }
 
-model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  name         String
-  passwordHash String
-  role         UserRole  @default(CLIENT)
-  companyName  String?
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+enum OtpPurpose {
+  EMAIL_CHANGE_CURRENT
+  EMAIL_CHANGE_NEW
+  PASSWORD_CHANGE
+  PASSWORD_RESET
+  ADMIN_LOGIN_2FA
+  OAUTH_LINK
+}
 
-  sessions       Session[]
-  auditLogs      AuditLog[]
-  clientProjects ClientProject[]
-  supportTickets SupportTicket[]
-  articles       Article[]
+enum OAuthProvider {
+  GOOGLE
+}
+
+model User {
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  username              String?   @unique
+  name                  String
+  passwordHash          String
+  hasLocalPassword      Boolean   @default(true)
+  twoFactorEmailEnabled Boolean   @default(false)
+  failedLoginCount      Int       @default(0)
+  lockedUntil           DateTime?
+  passwordChangedAt     DateTime?
+  role                  UserRole  @default(CLIENT)
+  companyName           String?
+  isActive              Boolean   @default(true)
+  lastLoginAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  sessions            Session[]
+  auditLogs           AuditLog[]
+  clientProjects      ClientProject[]
+  supportTickets      SupportTicket[]
+  articles            Article[]
+  oauthAccounts       OAuthAccount[]
+  otpChallenges       OtpChallenge[]
+  pendingEmailChanges PendingEmailChange[]
+  loginEvents         LoginEvent[]
 
   @@index([role])
 }
 
 model Session {
-  id        String   @id @default(cuid())
-  tokenHash String   @unique
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ipAddress String?
-  userAgent String?
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  tokenHash    String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  authMethod   String   @default("password")
+  ipAddress    String?
+  userAgent    String?
+  lastActiveAt DateTime @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model OAuthAccount {
+  id                    String        @id @default(cuid())
+  userId                String
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider              OAuthProvider
+  providerAccountId     String
+  providerEmail         String
+  providerEmailVerified Boolean       @default(false)
+  displayName           String?
+  lastUsedAt            DateTime?
+  createdAt             DateTime      @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+model OAuthState {
+  id           String        @id @default(cuid())
+  stateHash    String        @unique
+  provider     OAuthProvider
+  codeVerifier String
+  intent       String // "login" | "link"
+  userId       String?
+  redirectTo   String        @default("/admin")
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([expiresAt])
+}
+
+model OtpChallenge {
+  id            String     @id @default(cuid())
+  userId        String?
+  user          User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetEmail   String
+  purpose       OtpPurpose
+  codeHash      String
+  attempts      Int        @default(0)
+  maxAttempts   Int        @default(5)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  invalidatedAt DateTime?
+  lockedUntil   DateTime?
+  ipHash        String?
+  metadata      Json?
+  createdAt     DateTime   @default(now())
+
+  @@index([targetEmail, purpose, createdAt])
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+model PendingEmailChange {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newEmail          String
+  newUsername       String?
+  currentVerifiedAt DateTime?
+  newVerifiedAt     DateTime?
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+}
+
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String
+  method    String // "password" | "google_oauth" | "otp_2fa"
+  success   Boolean
+  reason    String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model UploadedFile {

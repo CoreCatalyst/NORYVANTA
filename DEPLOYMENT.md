@@ -20,8 +20,9 @@ Recommended options:
    - Strong random `SESSION_SECRET` (32+ bytes hex)
    - Strong random `VAULT_ENCRYPTION_KEY` (64 hex chars for AES-256-GCM)
    - `NEXT_PUBLIC_SITE_URL="https://noryvantaglobal.com"`
-   - Configure `SMTP_*` for emails and optional `CLAMAV_HOST` for active malware scanning.
-2. Install dependencies, run migrations, and build:
+   - Configure `SMTP_*` (required for live OTP delivery), optional `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and optional `CLAMAV_HOST` for active malware scanning.
+2. Start PostgreSQL (`docker compose up -d --wait postgres` for local Docker PG 18; use `postgres:5432` as hostname if Next.js runs in the same Compose network, or `127.0.0.1:5433` when running Next.js on the Windows host).
+3. Install dependencies, run migrations as the migration/owner role, and build:
    ```bash
    npm ci
    npx prisma generate
