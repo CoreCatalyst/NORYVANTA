@@ -1,18 +1,68 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+const requestScopedClients = new WeakMap<object, PrismaClient>();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+function getWorkersContext(): { env?: CloudflareEnv; ctx?: object } | null {
+  try {
+    return getCloudflareContext() as { env?: CloudflareEnv; ctx?: object };
+  } catch {
+    return null;
+  }
 }
+
+export function getDatabaseTransport(): "hyperdrive" | "direct" {
+  const cf = getWorkersContext();
+  return cf?.env?.HYPERDRIVE?.connectionString ? "hyperdrive" : "direct";
+}
+
+function getActiveConnectionString(): string | undefined {
+  const cf = getWorkersContext();
+  if (cf?.env?.HYPERDRIVE?.connectionString) {
+    return cf.env.HYPERDRIVE.connectionString;
+  }
+  return process.env.DATABASE_URL?.trim() || undefined;
+}
+
+function getNodeSingletonClient(): PrismaClient {
+  if (!globalForPrisma.prisma) {
+    globalForPrisma.prisma = new PrismaClient({
+      log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    });
+  }
+  return globalForPrisma.prisma;
+}
+
+export function getPrismaClient(): PrismaClient {
+  const cf = getWorkersContext();
+  const hyperdriveUrl = cf?.env?.HYPERDRIVE?.connectionString;
+
+  // On Cloudflare Workers with Hyperdrive, instantiate per request using @prisma/adapter-pg
+  // to avoid cross-request I/O context sharing.
+  if (hyperdriveUrl && cf?.ctx) {
+    const existing = requestScopedClients.get(cf.ctx);
+    if (existing) return existing;
+    const adapter = new PrismaPg({ connectionString: hyperdriveUrl, max: 5 });
+    const client = new PrismaClient({ adapter, log: ["error"] });
+    requestScopedClients.set(cf.ctx, client);
+    return client;
+  }
+
+  return getNodeSingletonClient();
+}
+
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    const client = getPrismaClient();
+    const value = Reflect.get(client as object, prop, receiver);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
 
 export type DatabaseHealthErrorCode =
   | "DATABASE_URL_MISSING"
@@ -136,13 +186,13 @@ function classifyDatabaseError(err: unknown): {
 }
 
 export async function checkDatabaseHealth(): Promise<DatabaseHealthResult> {
-  const rawUrl = process.env.DATABASE_URL?.trim();
+  const rawUrl = getActiveConnectionString();
   if (!rawUrl) {
     return {
       connected: false,
       schemaReady: false,
       errorCode: "DATABASE_URL_MISSING",
-      error: "DATABASE_URL environment variable is not configured.",
+      error: "DATABASE_URL (or Workers HYPERDRIVE binding) is not configured.",
     };
   }
 

@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "noryvanta-platform",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://noryvantaglobal.com",
+    "NEXT_PUBLIC_SITE_NAME": "NORYVANTA",
+    "R2_PUBLIC_DOMAIN": "https://assets.noryvantaglobal.com",
+    "R2_PUBLIC_BUCKET_NAME": "noryvanta-public",
+    "R2_BUCKET_NAME": "noryvanta-private"
+  }
+  // Bindings below are intentionally commented out until the Cloudflare account,
+  // R2 buckets, and Hyperdrive configuration are provisioned and approved:
+  //
+  // "r2_buckets": [
+  //   { "binding": "R2_PUBLIC_BUCKET", "bucket_name": "noryvanta-public" },
+  //   { "binding": "R2_PRIVATE_BUCKET", "bucket_name": "noryvanta-private" }
+  // ],
+  // "hyperdrive": [
+  //   { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_CONFIG_ID" }
+  // ],
+  // "routes": [
+  //   { "pattern": "noryvantaglobal.com", "custom_domain": true },
+  //   { "pattern": "www.noryvantaglobal.com", "custom_domain": true }
+  // ]
+}

@@ -25,9 +25,15 @@ yarn-error.log*
 # local env files & docker secrets
 .env
 .env*.local
+.dev.vars
+.dev.vars.*
 docker/secrets/
 secrets/
 *.secret
+
+# cloudflare / opennext build outputs
+/.open-next/
+/.wrangler/
 
 # uploads & private administrative storage (never commit unredacted certificates)
 /storage/*

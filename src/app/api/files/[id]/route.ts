@@ -1,11 +1,9 @@
-import fs from "fs/promises";
-import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, isStaffRole, recordAuditLog } from "@/lib/auth";
-import { getUploadStorageDir } from "@/lib/security";
 import { hasPermission } from "@/lib/permissions";
 import { decryptVaultBuffer } from "@/lib/tender-engine";
+import { getStoredObject, resolveVisibilityForCategory } from "@/lib/storage";
 
 export async function GET(
   _req: NextRequest,
@@ -18,7 +16,10 @@ export async function GET(
       return NextResponse.json({ error: "File not found." }, { status: 404 });
     }
 
-    if (!file.isPublic || file.category === "vault") {
+    const expectedVisibility = resolveVisibilityForCategory(file.category);
+    const isEffectivelyPublic = file.isPublic && expectedVisibility === "public";
+
+    if (!isEffectivelyPublic || file.category === "vault") {
       const user = await getCurrentUser();
       if (!user) {
         return NextResponse.json({ error: "Authentication required." }, { status: 401 });
@@ -49,14 +50,12 @@ export async function GET(
       }
     }
 
-    const storageDir = getUploadStorageDir();
-    const targetPath = path.resolve(storageDir, file.storageKey);
-    if (!targetPath.startsWith(storageDir + path.sep)) {
-      return NextResponse.json({ error: "Invalid file reference." }, { status: 400 });
+    const rawBytes = await getStoredObject(isEffectivelyPublic ? "public" : "private", file.storageKey);
+    if (!rawBytes) {
+      return NextResponse.json({ error: "File not found in storage." }, { status: 404 });
     }
 
-    const rawBytes = await fs.readFile(targetPath);
-    const bytes = file.isEncrypted ? decryptVaultBuffer(rawBytes) : rawBytes;
+    const bytes = file.isEncrypted ? decryptVaultBuffer(Buffer.from(rawBytes)) : rawBytes;
     const safeHeaderName = file.originalName.replace(/["\\\r\n]/g, "_").slice(0, 120) || "document";
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,
@@ -65,7 +64,7 @@ export async function GET(
         "Content-Length": String(bytes.byteLength),
         "Content-Disposition": `attachment; filename="${safeHeaderName}"`,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": file.isPublic && file.category !== "vault" ? "public, max-age=3600" : "private, no-store",
+        "Cache-Control": isEffectivelyPublic ? "public, max-age=3600" : "private, no-store",
       },
     });
   } catch {

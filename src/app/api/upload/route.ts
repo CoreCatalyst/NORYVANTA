@@ -1,19 +1,21 @@
-import fs from "fs/promises";
-import path from "path";
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, isStaffRole } from "@/lib/auth";
+import { getCurrentUser, isStaffRole, recordAuditLog } from "@/lib/auth";
 import {
   ALLOWED_UPLOAD_TYPES,
   checkRateLimit,
   getClientIp,
-  getUploadStorageDir,
   sanitizeOriginalFilename,
   validateFileMagicBytes,
   verifyCsrfOrigin,
 } from "@/lib/security";
 import { encryptVaultBuffer, scanBufferForMalware } from "@/lib/tender-engine";
+import {
+  getPublicAssetUrl,
+  putStoredObject,
+  resolveVisibilityForCategory,
+} from "@/lib/storage";
 
 const ALLOWED_CATEGORIES = new Set([
   "resume",
@@ -24,6 +26,11 @@ const ALLOWED_CATEGORIES = new Set([
   "vault",
   "rfp",
 ]);
+
+function getExtension(filename: string): string {
+  const idx = filename.lastIndexOf(".");
+  return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
+}
 
 export async function POST(req: NextRequest) {
   if (!verifyCsrfOrigin(req)) {
@@ -68,7 +75,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ext = path.extname(file.name).toLowerCase();
+    const ext = getExtension(file.name);
     if (!rule.exts.includes(ext)) {
       return NextResponse.json(
         { error: "File extension does not match its declared MIME type." },
@@ -99,30 +106,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const storageDir = getUploadStorageDir();
-    await fs.mkdir(storageDir, { recursive: true });
+    const visibility = resolveVisibilityForCategory(categoryRaw);
+    const isPublic = visibility === "public";
 
     const { buffer: finalBuffer, encrypted } =
       categoryRaw === "vault"
         ? encryptVaultBuffer(rawBuffer)
         : { buffer: rawBuffer, encrypted: false };
 
-    const storageKey = `${crypto.randomUUID()}${ext}`;
-    const targetPath = path.resolve(storageDir, storageKey);
-    if (!targetPath.startsWith(storageDir + path.sep)) {
-      return NextResponse.json({ error: "Invalid storage path." }, { status: 400 });
-    }
-
-    await fs.writeFile(targetPath, finalBuffer);
+    const storageKey = `${categoryRaw}/${crypto.randomUUID()}${ext}`;
+    const stored = await putStoredObject({
+      visibility,
+      key: storageKey,
+      body: new Uint8Array(finalBuffer),
+      contentType: file.type,
+    });
 
     const record = await prisma.uploadedFile.create({
       data: {
         originalName: sanitizeOriginalFilename(file.name),
-        storageKey,
+        storageKey: stored.key,
         mimeType: file.type,
         sizeBytes: file.size,
         category: categoryRaw,
-        isPublic: categoryRaw === "tender" || categoryRaw === "company_profile" || categoryRaw === "rfp",
+        isPublic,
         isEncrypted: encrypted,
         scanStatus: scanResult.status,
         uploadedById: user?.id ?? null,
@@ -134,14 +141,41 @@ export async function POST(req: NextRequest) {
         mimeType: true,
         isEncrypted: true,
         scanStatus: true,
+        isPublic: true,
       },
     });
 
-    return NextResponse.json({ file: record }, { status: 201 });
-  } catch (err) {
-    console.error("Upload error:", err);
+    await recordAuditLog({
+      actorId: user?.id ?? null,
+      actorEmail: user?.email ?? "anonymous@upload",
+      action: "FILE_UPLOADED",
+      entityType: "UploadedFile",
+      entityId: record.id,
+      details: {
+        category: categoryRaw,
+        visibility,
+        backend: stored.backend,
+        encrypted,
+        scanStatus: scanResult.status,
+      },
+      ipAddress: ip,
+    });
+
     return NextResponse.json(
-      { error: "Upload unavailable right now. Ensure PostgreSQL is connected." },
+      {
+        file: {
+          ...record,
+          ...(isPublic && getPublicAssetUrl(stored.key)
+            ? { publicUrl: getPublicAssetUrl(stored.key) }
+            : {}),
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("[upload] Upload error:", err instanceof Error ? err.message : "unknown");
+    return NextResponse.json(
+      { error: "Upload unavailable right now. Ensure storage and database are configured." },
       { status: 503 }
     );
   }

@@ -31,8 +31,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    // Public assets are pre-optimized WebP/PNG; Workers runtime does not include Next.js sharp optimizer.
+    unoptimized: true,
     formats: ["image/avif", "image/webp"],
-    unoptimized: false,
   },
   async headers() {
     return [
