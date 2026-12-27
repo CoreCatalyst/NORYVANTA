@@ -14,7 +14,7 @@ import {
   recordAuditLog,
   recordLoginEvent,
 } from "@/lib/auth";
-import { issueOtpChallenge } from "@/lib/otp";
+import { issueOtpChallenge, otpErrorToHttpStatus } from "@/lib/otp";
 import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
 const MAX_FAILED_LOGINS = 5;
@@ -158,10 +158,9 @@ export async function POST(req: NextRequest) {
         ip,
       });
       if (!otpResult.sent) {
-        const status = otpResult.errorCode === "SMTP_NOT_CONFIGURED" ? 503 : otpResult.errorCode === "COOLDOWN" || otpResult.errorCode === "RATE_LIMITED" ? 429 : 503;
         return NextResponse.json(
-          { error: otpResult.error || "Unable to send verification code." },
-          { status }
+          { error: otpResult.error || "Unable to send verification code.", errorCode: otpResult.errorCode },
+          { status: otpErrorToHttpStatus(otpResult.errorCode) }
         );
       }
 

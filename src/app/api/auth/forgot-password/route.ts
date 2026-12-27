@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { OtpPurpose } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { issueOtpChallenge, verifyOtpChallenge } from "@/lib/otp";
+import { issueOtpChallenge, otpErrorToHttpStatus, verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
 import { renderSecurityNoticeEmail } from "@/lib/email-templates";
 import {
@@ -88,6 +88,12 @@ export async function POST(req: NextRequest) {
         skipEmailSendIfMissingUser: true,
       });
 
+      if (!otpRes.sent && otpRes.errorCode === "SMTP_QUOTA_EXCEEDED") {
+        return NextResponse.json(
+          { error: otpRes.error, errorCode: otpRes.errorCode },
+          { status: otpErrorToHttpStatus(otpRes.errorCode) }
+        );
+      }
       if (!otpRes.sent && (otpRes.errorCode === "COOLDOWN" || otpRes.errorCode === "RATE_LIMITED")) {
         return NextResponse.json({ error: otpRes.error }, { status: 429 });
       }

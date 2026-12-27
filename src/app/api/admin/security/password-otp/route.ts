@@ -3,7 +3,7 @@ import { OtpPurpose } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth";
-import { issueOtpChallenge } from "@/lib/otp";
+import { issueOtpChallenge, otpErrorToHttpStatus } from "@/lib/otp";
 import { getClientIp, verifyCsrfOrigin, verifyPassword } from "@/lib/security";
 import { handleApiError, parseJsonBody } from "@/lib/api-error";
 
@@ -50,15 +50,10 @@ export async function POST(req: NextRequest) {
     });
 
     if (!otpRes.sent) {
-      const status =
-        otpRes.errorCode === "SMTP_NOT_CONFIGURED"
-          ? 503
-          : otpRes.errorCode === "LOCKED_OUT"
-            ? 423
-            : otpRes.errorCode === "COOLDOWN" || otpRes.errorCode === "RATE_LIMITED"
-              ? 429
-              : 503;
-      return NextResponse.json({ error: otpRes.error, errorCode: otpRes.errorCode }, { status });
+      return NextResponse.json(
+        { error: otpRes.error, errorCode: otpRes.errorCode },
+        { status: otpErrorToHttpStatus(otpRes.errorCode) }
+      );
     }
 
     return NextResponse.json({

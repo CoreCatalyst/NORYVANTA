@@ -2,7 +2,7 @@ import crypto from "crypto";
 import type { OtpPurpose, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, hashIp } from "@/lib/security";
-import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
+import { isSmtpConfigured, sendEmail, type SmtpErrorCode } from "@/lib/mailer";
 import { renderOtpEmail } from "@/lib/email-templates";
 import { recordAuditLog } from "@/lib/auth";
 
@@ -41,14 +41,28 @@ function constantTimeHexEqual(a: string, b: string): boolean {
 
 export interface IssueOtpResult {
   sent: boolean;
-  errorCode?:
-    | "SMTP_NOT_CONFIGURED"
-    | "SMTP_SEND_FAILED"
-    | "RATE_LIMITED"
-    | "COOLDOWN"
-    | "LOCKED_OUT";
+  errorCode?: SmtpErrorCode | "RATE_LIMITED" | "COOLDOWN" | "LOCKED_OUT";
   error?: string;
   retryAfterSeconds?: number;
+}
+
+export function otpErrorToHttpStatus(errorCode?: IssueOtpResult["errorCode"]): number {
+  switch (errorCode) {
+    case "COOLDOWN":
+    case "RATE_LIMITED":
+    case "SMTP_QUOTA_EXCEEDED":
+      return 429;
+    case "LOCKED_OUT":
+      return 423;
+    case "SMTP_NOT_CONFIGURED":
+    case "SMTP_AUTH_FAILED":
+    case "SMTP_TEMP_UNAVAILABLE":
+    case "SMTP_SENDER_REJECTED":
+    case "SMTP_VERIFY_FAILED":
+    case "SMTP_SEND_FAILED":
+    default:
+      return 503;
+  }
 }
 
 export async function issueOtpChallenge(params: {

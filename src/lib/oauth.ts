@@ -18,17 +18,33 @@ export function getGoogleRedirectUri(reqOrigin?: string): string {
   return `${base.replace(/\/$/, "")}/api/auth/oauth/google/callback`;
 }
 
-export function getGoogleOAuthDiagnostics(reqOrigin?: string): {
+export const GOOGLE_OAUTH_SCOPES = ["openid", "email", "profile"] as const;
+export const EXPECTED_LOCAL_REDIRECT_URI = "http://localhost:3000/api/auth/oauth/google/callback";
+export const EXPECTED_PROD_REDIRECT_URI = "https://noryvantaglobal.com/api/auth/oauth/google/callback";
+
+export interface GoogleOAuthDiagnostics {
   configured: boolean;
   redirectUri: string;
+  expectedLocalRedirectUri: string;
+  expectedProdRedirectUri: string;
+  scopes: readonly string[];
+  pkceMethod: "S256";
+  autoEmailLinkEnabled: false;
   missing: string[];
-} {
+}
+
+export function getGoogleOAuthDiagnostics(reqOrigin?: string): GoogleOAuthDiagnostics {
   const missing: string[] = [];
   if (!process.env.GOOGLE_CLIENT_ID?.trim()) missing.push("GOOGLE_CLIENT_ID");
   if (!process.env.GOOGLE_CLIENT_SECRET?.trim()) missing.push("GOOGLE_CLIENT_SECRET");
   return {
     configured: missing.length === 0,
     redirectUri: getGoogleRedirectUri(reqOrigin),
+    expectedLocalRedirectUri: EXPECTED_LOCAL_REDIRECT_URI,
+    expectedProdRedirectUri: EXPECTED_PROD_REDIRECT_URI,
+    scopes: GOOGLE_OAUTH_SCOPES,
+    pkceMethod: "S256",
+    autoEmailLinkEnabled: false,
     missing,
   };
 }

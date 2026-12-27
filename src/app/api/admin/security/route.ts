@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSessionTokenHash, requireStaff } from "@/lib/auth";
-import { isSmtpConfigured } from "@/lib/mailer";
+import { getSmtpDiagnostics } from "@/lib/mailer";
 import { getGoogleOAuthDiagnostics } from "@/lib/oauth";
 import { handleApiError } from "@/lib/api-error";
 
@@ -163,9 +163,11 @@ export async function GET() {
         createdAt: l.createdAt.toISOString(),
       })),
       capabilities: {
-        smtpConfigured: isSmtpConfigured(),
+        smtpConfigured: getSmtpDiagnostics().configured,
+        smtpDiagnostics: getSmtpDiagnostics(),
         googleOAuthConfigured: getGoogleOAuthDiagnostics().configured,
         googleRedirectUri: getGoogleOAuthDiagnostics().redirectUri,
+        googleOAuthDiagnostics: getGoogleOAuthDiagnostics(),
       },
     });
   } catch (err) {

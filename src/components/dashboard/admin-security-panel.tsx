@@ -79,8 +79,28 @@ interface SecurityState {
   }[];
   capabilities: {
     smtpConfigured: boolean;
+    smtpDiagnostics?: {
+      configured: boolean;
+      provider: "brevo" | "custom" | "unconfigured";
+      port: number | null;
+      tlsMode: string;
+      fromAddress: string | null;
+      senderDomain: string | null;
+      authConfigured: boolean;
+      missing: string[];
+    };
     googleOAuthConfigured: boolean;
     googleRedirectUri?: string;
+    googleOAuthDiagnostics?: {
+      configured: boolean;
+      redirectUri: string;
+      expectedLocalRedirectUri: string;
+      expectedProdRedirectUri: string;
+      scopes: string[];
+      pkceMethod: string;
+      autoEmailLinkEnabled: boolean;
+      missing: string[];
+    };
   };
 }
 
@@ -257,6 +277,51 @@ export function AdminSecurityPanel() {
           </div>
         </div>
       )}
+
+      {/* Integration Diagnostics (non-secret) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="rounded-2xl border border-[#E5EAF0] bg-[#F5F8FA] p-4 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#123653]">SMTP Delivery Diagnostics</span>
+            <Badge variant={state.capabilities.smtpConfigured ? "success" : "warning"}>
+              {state.capabilities.smtpDiagnostics?.provider === "brevo"
+                ? "Brevo"
+                : state.capabilities.smtpConfigured
+                  ? "Custom SMTP"
+                  : "Unconfigured"}
+            </Badge>
+          </div>
+          <p className="text-[#52606F]">
+            Sender: <code className="font-mono text-[#123653]">{state.capabilities.smtpDiagnostics?.fromAddress || "Not set"}</code>
+            {state.capabilities.smtpDiagnostics?.port ? ` · Port ${state.capabilities.smtpDiagnostics.port}` : ""}
+            {state.capabilities.smtpDiagnostics?.tlsMode ? ` · ${state.capabilities.smtpDiagnostics.tlsMode}` : ""}
+          </p>
+          {state.capabilities.smtpDiagnostics && state.capabilities.smtpDiagnostics.missing.length > 0 && (
+            <p className="text-amber-900">
+              Missing env keys: <code className="font-mono">{state.capabilities.smtpDiagnostics.missing.join(", ")}</code>
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-[#E5EAF0] bg-[#F5F8FA] p-4 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#123653]">Google OAuth Diagnostics</span>
+            <Badge variant={state.capabilities.googleOAuthConfigured ? "success" : "neutral"}>
+              {state.capabilities.googleOAuthConfigured ? "Ready" : "Disabled"}
+            </Badge>
+          </div>
+          <p className="text-[#52606F]">
+            PKCE: <code className="font-mono text-[#123653]">{state.capabilities.googleOAuthDiagnostics?.pkceMethod || "S256"}</code>
+            {" · "}Scopes: <code className="font-mono text-[#123653]">{(state.capabilities.googleOAuthDiagnostics?.scopes || ["openid", "email", "profile"]).join(" ")}</code>
+            {" · "}Auto-link: <strong className="text-[#123653]">Disabled</strong>
+          </p>
+          {state.capabilities.googleOAuthDiagnostics && state.capabilities.googleOAuthDiagnostics.missing.length > 0 && (
+            <p className="text-[#52606F]">
+              Missing env keys: <code className="font-mono">{state.capabilities.googleOAuthDiagnostics.missing.join(", ")}</code>
+            </p>
+          )}
+        </div>
+      </div>
 
       {/* 1. Account Information */}
       <div className="rounded-2xl border border-[#E5EAF0] bg-white p-6 space-y-4">

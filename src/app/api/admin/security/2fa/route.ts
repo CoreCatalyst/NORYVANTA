@@ -3,7 +3,7 @@ import { OtpPurpose } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog, requireStaff } from "@/lib/auth";
-import { issueOtpChallenge, verifyOtpChallenge } from "@/lib/otp";
+import { issueOtpChallenge, otpErrorToHttpStatus, verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured } from "@/lib/mailer";
 import { getClientIp, verifyCsrfOrigin, verifyPassword } from "@/lib/security";
 import { handleApiError, parseJsonBody } from "@/lib/api-error";
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       if (!otpRes.sent) {
         return NextResponse.json(
           { error: otpRes.error, errorCode: otpRes.errorCode },
-          { status: otpRes.errorCode === "SMTP_NOT_CONFIGURED" ? 503 : 429 }
+          { status: otpErrorToHttpStatus(otpRes.errorCode) }
         );
       }
       return NextResponse.json({

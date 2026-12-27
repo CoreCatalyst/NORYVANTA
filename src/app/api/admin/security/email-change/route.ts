@@ -3,7 +3,7 @@ import { OtpPurpose } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog, requireStaff } from "@/lib/auth";
-import { issueOtpChallenge, verifyOtpChallenge } from "@/lib/otp";
+import { issueOtpChallenge, otpErrorToHttpStatus, verifyOtpChallenge } from "@/lib/otp";
 import { isSmtpConfigured, sendEmail } from "@/lib/mailer";
 import { renderSecurityNoticeEmail } from "@/lib/email-templates";
 import { getClientIp, verifyCsrfOrigin, verifyPassword } from "@/lib/security";
@@ -113,15 +113,10 @@ export async function POST(req: NextRequest) {
         metadata: { newEmail, newUsername },
       });
       if (!otpRes.sent) {
-        const status =
-          otpRes.errorCode === "SMTP_NOT_CONFIGURED"
-            ? 503
-            : otpRes.errorCode === "LOCKED_OUT"
-              ? 423
-              : otpRes.errorCode === "COOLDOWN" || otpRes.errorCode === "RATE_LIMITED"
-                ? 429
-                : 503;
-        return NextResponse.json({ error: otpRes.error, errorCode: otpRes.errorCode }, { status });
+        return NextResponse.json(
+          { error: otpRes.error, errorCode: otpRes.errorCode },
+          { status: otpErrorToHttpStatus(otpRes.errorCode) }
+        );
       }
 
       await prisma.pendingEmailChange.upsert({
@@ -187,8 +182,8 @@ export async function POST(req: NextRequest) {
       });
       if (!newOtp.sent) {
         return NextResponse.json(
-          { error: newOtp.error || "Unable to send OTP to new email address." },
-          { status: newOtp.errorCode === "SMTP_NOT_CONFIGURED" ? 503 : 429 }
+          { error: newOtp.error || "Unable to send OTP to new email address.", errorCode: newOtp.errorCode },
+          { status: otpErrorToHttpStatus(newOtp.errorCode) }
         );
       }
 
