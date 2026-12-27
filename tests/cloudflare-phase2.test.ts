@@ -31,7 +31,11 @@ import {
 import {
   decryptVaultBuffer,
   encryptVaultBuffer,
+  parseVaultEncryptionKey,
+  scanBufferForMalware,
+  VaultEncryptionKeyError,
 } from "../src/lib/tender-engine";
+import { getClientIp } from "../src/lib/security";
 import {
   getGoogleOAuthDiagnostics,
   sanitizeRedirectPath,
@@ -49,11 +53,11 @@ function walk(dir: string): string[] {
 }
 
 async function main() {
-  // 1. Storage visibility separation & key sanitization
-  for (const privCat of ["vault", "resume", "inquiry", "client_doc", "unknown"]) {
+  // 1. Storage visibility separation & key sanitization (default-private including tender & rfp)
+  for (const privCat of ["vault", "resume", "inquiry", "client_doc", "tender", "rfp", "unknown", ""]) {
     assert.equal(resolveVisibilityForCategory(privCat), "private", `${privCat} must be private`);
   }
-  for (const pubCat of ["company_profile", "tender", "rfp"]) {
+  for (const pubCat of ["company_profile", "public_tender_notice"]) {
     assert.equal(resolveVisibilityForCategory(pubCat), "public", `${pubCat} should be public`);
   }
   assert.throws(() => sanitizeStorageKey("../secret.pdf"));
@@ -72,14 +76,29 @@ async function main() {
   }
   console.log(`2. API_ROUTES_NO_DIRECT_FS_OK (${apiFiles.length} routes checked)`);
 
-  // 3. Public R2 asset URL builder
+  // 3. Public R2 asset URL builder rejects ALL non-public category prefixes
   process.env.R2_PUBLIC_DOMAIN = "https://assets.noryvantaglobal.com/";
   assert.equal(
     getPublicAssetUrl("company_profile/brochure.pdf"),
     "https://assets.noryvantaglobal.com/company_profile/brochure.pdf"
   );
+  assert.equal(
+    getPublicAssetUrl("public_tender_notice/notice-001.pdf"),
+    "https://assets.noryvantaglobal.com/public_tender_notice/notice-001.pdf"
+  );
+  for (const blocked of [
+    "tender/doc.pdf",
+    "rfp/spec.pdf",
+    "vault/coi.pdf",
+    "resume/cv.pdf",
+    "inquiry/attach.pdf",
+    "client_doc/contract.pdf",
+    "unknown/file.pdf",
+  ]) {
+    assert.equal(getPublicAssetUrl(blocked), null, `${blocked} must never receive a public URL`);
+  }
   delete process.env.R2_PUBLIC_DOMAIN;
-  console.log("3. R2_PUBLIC_DOMAIN_OK");
+  console.log("3. R2_PUBLIC_DOMAIN_GUARD_OK");
 
   // 4. Local fallback + AES-256-GCM Vault encrypt/decrypt/tamper round-trip
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv-ci-storage-"));
@@ -199,11 +218,93 @@ async function main() {
   // 9. Verify upload/download route authorization guards remain intact in source
   const uploadSrc = fs.readFileSync("src/app/api/upload/route.ts", "utf8");
   const fileSrc = fs.readFileSync("src/app/api/files/[id]/route.ts", "utf8");
-  assert.ok(uploadSrc.includes("verifyCsrfOrigin") && uploadSrc.includes("validateFileMagicBytes") && uploadSrc.includes("encryptVaultBuffer"));
-  assert.ok(fileSrc.includes("download_vault_doc") && fileSrc.includes("decryptVaultBuffer") && fileSrc.includes("resolveVisibilityForCategory"));
+  assert.ok(
+    uploadSrc.includes("verifyCsrfOrigin") &&
+      uploadSrc.includes("validateFileMagicBytes") &&
+      uploadSrc.includes("encryptVaultBuffer") &&
+      uploadSrc.includes("VaultEncryptionKeyError") &&
+      uploadSrc.includes('"public_tender_notice"') &&
+      uploadSrc.indexOf("encryptVaultBuffer") < uploadSrc.indexOf("putStoredObject") &&
+      uploadSrc.indexOf("encryptVaultBuffer") < uploadSrc.indexOf("prisma.uploadedFile.create")
+  );
+  assert.ok(
+    fileSrc.includes("download_vault_doc") &&
+      fileSrc.includes("decryptVaultBuffer") &&
+      fileSrc.includes("resolveVisibilityForCategory") &&
+      fileSrc.includes("private, no-store") &&
+      fileSrc.includes("isStaffRole")
+  );
+  // Confirm staff guard covers public_tender_notice, tender, rfp, company_profile, client_doc, vault
+  const staffMatch = uploadSrc.match(/const requiresStaff = \[([\s\S]*?)\]\.includes/);
+  assert.ok(staffMatch, "requiresStaff array must exist");
+  for (const cat of ["tender", "rfp", "public_tender_notice", "company_profile", "client_doc", "vault"]) {
+    assert.ok(staffMatch[1].includes(`"${cat}"`), `${cat} must require staff role`);
+  }
   console.log("9. UPLOAD_DOWNLOAD_AUTH_GUARDS_OK");
 
-  console.log("CLOUDFLARE_PHASE2_TEST_SUITE_PASSED (9/9)");
+  // 10. Vault AES-256-GCM fail-closed key validation + legacy NV1 fixture compatibility
+  const badKeys: Array<string | undefined> = [
+    undefined,
+    "",
+    "   ",
+    "abcd",
+    "a".repeat(63),
+    "a".repeat(65),
+    "z".repeat(64),
+    Buffer.alloc(32, 7).toString("base64"),
+    ` ${"a".repeat(64)}`,
+  ];
+  const samplePlain = Buffer.from("%PDF-1.7 must-never-store-plaintext");
+  for (const bad of badKeys) {
+    if (bad === undefined) delete process.env.VAULT_ENCRYPTION_KEY;
+    else process.env.VAULT_ENCRYPTION_KEY = bad;
+    assert.throws(
+      () => parseVaultEncryptionKey(bad),
+      (err: unknown) =>
+        err instanceof VaultEncryptionKeyError &&
+        (!bad || bad.trim().length < 4 || !err.message.includes(bad))
+    );
+    assert.throws(
+      () => encryptVaultBuffer(samplePlain),
+      (err: unknown) => err instanceof VaultEncryptionKeyError
+    );
+  }
+  // Pre-generated deterministic NV1 fixture (synthetic test key ONLY — not a real secret)
+  const syntheticFixtureKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+  const nv1Fixture = Buffer.from(
+    "TlYxAQIDBAUGBwgJCgsMR7NeIsmZBWkn9wiazb+JrDQkNP+rWOgRq6zkhyW3S0ch2/yne7CvDXjXrPs=",
+    "base64"
+  );
+  delete process.env.VAULT_ENCRYPTION_KEY;
+  assert.throws(() => decryptVaultBuffer(nv1Fixture), VaultEncryptionKeyError);
+  process.env.VAULT_ENCRYPTION_KEY = syntheticFixtureKey;
+  assert.equal(decryptVaultBuffer(nv1Fixture).toString("utf8"), "NV1_COMPAT_FIXTURE_PLAINTEXT");
+  assert.throws(() => decryptVaultBuffer(Buffer.from("NV1short")));
+  const legacyPlain = Buffer.from("LEGACY_UNENCRYPTED_RECORD");
+  assert.deepEqual(decryptVaultBuffer(legacyPlain), legacyPlain);
+  delete process.env.VAULT_ENCRYPTION_KEY;
+  console.log("10. VAULT_FAIL_CLOSED_AND_NV1_FIXTURE_COMPAT_OK");
+
+  // 11. Cloudflare edge client IP header preference & honest unconfigured malware scan stub
+  assert.equal(
+    getClientIp(
+      new Request("https://noryvantaglobal.com/api/auth/login", {
+        headers: {
+          "cf-connecting-ip": "203.0.113.42",
+          "x-forwarded-for": "198.51.100.99",
+        },
+      })
+    ),
+    "203.0.113.42"
+  );
+  delete process.env.CLAMAV_HOST;
+  assert.equal((await scanBufferForMalware(samplePlain)).status, "unconfigured");
+  process.env.CLAMAV_HOST = "127.0.0.1";
+  assert.equal((await scanBufferForMalware(samplePlain)).status, "unconfigured");
+  delete process.env.CLAMAV_HOST;
+  console.log("11. EDGE_CLIENT_IP_AND_SCAN_HONESTY_OK");
+
+  console.log("CLOUDFLARE_PHASE2_TEST_SUITE_PASSED (11/11)");
 }
 
 main().catch((err) => {

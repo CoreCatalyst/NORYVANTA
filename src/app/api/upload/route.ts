@@ -10,7 +10,11 @@ import {
   validateFileMagicBytes,
   verifyCsrfOrigin,
 } from "@/lib/security";
-import { encryptVaultBuffer, scanBufferForMalware } from "@/lib/tender-engine";
+import {
+  encryptVaultBuffer,
+  scanBufferForMalware,
+  VaultEncryptionKeyError,
+} from "@/lib/tender-engine";
 import {
   getPublicAssetUrl,
   putStoredObject,
@@ -21,6 +25,7 @@ const ALLOWED_CATEGORIES = new Set([
   "resume",
   "inquiry",
   "tender",
+  "public_tender_notice",
   "company_profile",
   "client_doc",
   "vault",
@@ -56,9 +61,14 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await getCurrentUser();
-    const requiresStaff = ["tender", "company_profile", "client_doc", "vault", "rfp"].includes(
-      categoryRaw
-    );
+    const requiresStaff = [
+      "tender",
+      "public_tender_notice",
+      "company_profile",
+      "client_doc",
+      "vault",
+      "rfp",
+    ].includes(categoryRaw);
     if (requiresStaff && (!user || !isStaffRole(user.role))) {
       return NextResponse.json({ error: "Unauthorized upload category." }, { status: 403 });
     }
@@ -173,6 +183,13 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof VaultEncryptionKeyError) {
+      console.error("[upload] Vault encryption unavailable:", err.code);
+      return NextResponse.json(
+        { error: "Confidential vault encryption is unavailable. Please contact an administrator." },
+        { status: 503 }
+      );
+    }
     console.error("[upload] Upload error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
       { error: "Upload unavailable right now. Ensure storage and database are configured." },

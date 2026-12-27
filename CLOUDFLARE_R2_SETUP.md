@@ -4,21 +4,23 @@
 
 | Bucket Name | Binding | Visibility | Contents Allowed |
 | :--- | :--- | :--- | :--- |
-| `noryvanta-public` | `R2_PUBLIC_BUCKET` | Public via `assets.noryvantaglobal.com` | Website images, public marketing PDFs, approved redacted Company Profile/COI/GST public copies, public tender/RFP notices |
-| `noryvanta-private` | `R2_PRIVATE_BUCKET` | **Private ONLY (never public)** | Resumes, inquiry attachments, client project documents, unredacted statutory originals, AES-256-GCM encrypted Document Vault files |
+| `noryvanta-public` | `R2_PUBLIC_BUCKET` | Public via `assets.noryvantaglobal.com` | Website images, approved public marketing PDFs, redacted Company Profile/COI/GST public copies (`company_profile`), and explicitly published public tender notices (`public_tender_notice`) |
+| `noryvanta-private` | `R2_PRIVATE_BUCKET` | **Private ONLY (never public)** | Tender working documents (`tender`), RFP attachments (`rfp`), resumes (`resume`), inquiry attachments (`inquiry`), client project documents (`client_doc`), unredacted statutory originals, AES-256-GCM encrypted Document Vault files (`vault`), and any unknown category |
 
-`src/lib/storage.ts` enforces `resolveVisibilityForCategory()` so `vault`, `resume`, `inquiry`, and `client_doc` categories can **never** be routed to the public bucket.
+`src/lib/storage.ts` enforces `resolveVisibilityForCategory()` (default-private) so `vault`, `resume`, `inquiry`, `client_doc`, `tender`, `rfp`, and unknown categories can **never** be routed to the public bucket, and `getPublicAssetUrl()` returns `null` for any non-public category prefix. Only `company_profile` and `public_tender_notice` may resolve to `"public"`.
 
 ## Security Rules
 1. Never enable `r2.dev` public access or custom domains on `noryvanta-private`.
 2. Never place R2 access keys or secret keys in client-side code (`NEXT_PUBLIC_*`).
 3. Prefer native Workers `R2Bucket` bindings inside Cloudflare Workers (no static S3 API keys required at runtime).
 4. Use unique prefixed keys (`<category>/<uuid>.<ext>`), strict MIME allowlist, extension match, and file magic-bytes verification before upload.
-5. **AES-256-GCM Document Vault:**
+5. **AES-256-GCM Document Vault (Fail-Closed):**
    - Binary layout: `[NV1 magic (3)] [IV (12)] [AuthTag (16)] [ciphertext]`.
-   - `VAULT_ENCRYPTION_KEY` (64 hex chars / 256-bit) lives strictly in Worker Secrets / secret manager — **never in R2**.
+   - `VAULT_ENCRYPTION_KEY` must be **exactly 64 hexadecimal characters** (256-bit key) stored strictly in Worker Secrets / secret manager — **never in R2**.
+   - Missing or malformed keys throw `VaultEncryptionKeyError` and reject uploads with HTTP `503` — **plaintext vault storage is forbidden**.
+   - `decryptVaultBuffer()` preserves compatibility with previously encrypted `NV1` payloads (and legacy non-`NV1` records).
    - **Key rotation plan:** Introduce key-ID header prefix (e.g., `NV2:<keyId>`) before rotating keys so old objects decrypt cleanly while new uploads encrypt with the latest key, then re-encrypt in batches. Back up keys independently offline; losing the key makes encrypted Vault objects unrecoverable.
-6. **Malware scanning:** `scanBufferForMalware()` currently reports `"unconfigured"` honestly until connected to an HTTPS scanning microservice or R2 event → Queue → ClamAV worker.
+6. **Malware scanning & quarantine:** `scanBufferForMalware()` currently reports `"unconfigured"` honestly. Before production cutover, route uploads to a private `quarantine/` prefix (`scanStatus: "pending"`), trigger an R2 Event → Queue → HTTPS scanning worker, block downloads until `scanStatus === "clean"`, and only then promote objects to `private/<category>/` or `public/<category>/` (see `SECURITY.md`).
 
 ## Bucket CORS (Public Bucket Only)
 ```json

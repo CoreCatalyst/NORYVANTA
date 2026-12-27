@@ -18,7 +18,15 @@
 - **Migrations (CI / Operator Only):** Direct owner connection (`MIGRATION_DATABASE_URL`) running `npx prisma migrate deploy` — never through Hyperdrive.
 - **Role Separation:**
   - `noryvanta_owner` / migration role: `CONNECT`, `USAGE, CREATE` on `public`, database `CREATE` only during initial schema bootstrap.
-  - `noryvanta_app` / runtime role (configured in Hyperdrive): `NOSUPERUSER NOCREATEDB NOCREATEROLE`, pure `SELECT, INSERT, UPDATE, DELETE` on application tables and `USAGE, SELECT` on sequences.
+  - `noryvanta_app` / runtime role (configured in Hyperdrive): `NOSUPERUSER NOCREATEDB NOCREATEROLE`, pure `SELECT, INSERT, UPDATE, DELETE` on application tables and `USAGE, SELECT` on sequences. **Never** run schema migrations (`prisma migrate deploy`, DDL) through the runtime role or through Hyperdrive.
+- **Preview Isolation:** Preview Hyperdrive (`noryvanta-preview-hd`) must bind **only** to a separate Neon preview database/branch (`noryvanta-preview`) using synthetic test data and its own `noryvanta_preview_app` role — **never** to production credentials or customer data.
+- **Query Caching Disabled (Mandatory for Auth / RBAC / Read-After-Write Safety):**
+  - Hyperdrive caches eligible `SELECT` responses globally unless explicitly disabled. Stale reads on authentication sessions, revoked tokens, OTP attempt counts, permission checks, password resets, or post-write admin edits would cause serious security and correctness bugs.
+  - Configure the Hyperdrive resource with caching disabled (`--caching-disabled` in Wrangler or `caching.disabled: true` in dashboard/API) so every read reflects authoritative PostgreSQL state while still gaining Hyperdrive's global connection pooling.
+  - If read caching is ever evaluated later for purely public read-only catalog queries (e.g., published articles), bind a **separate** read-only Hyperdrive config dedicated solely to non-sensitive public tables; never enable caching on the primary auth/app binding.
+- **Transaction & Prisma Safety:**
+  - Hyperdrive operates in **transaction pooling mode** — avoid session-scoped SQL (`SET` variables, advisory session locks, persistent cross-request prepared statements).
+  - Cap Hyperdrive `origin_connection_limit` safely below Neon's max connection ceiling (e.g., `5–10` in preview) and keep `new PrismaPg({ connectionString: hyperdriveUrl, max: 5 })` request-scoped (`src/lib/prisma.ts`).
 - **TLS:** Always require encrypted connections (`?sslmode=require`) to managed PostgreSQL.
 
 ## Safe Non-Destructive Migration Procedure

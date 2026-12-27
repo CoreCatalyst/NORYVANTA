@@ -384,13 +384,41 @@ export const VAULT_DOC_CATEGORIES = [
   "TENDER_SPECIFIC",
 ] as const;
 
-// Optional AES-256-GCM encryption for confidential Vault documents when VAULT_ENCRYPTION_KEY (64 hex chars) is configured.
-export function encryptVaultBuffer(plain: Buffer): { buffer: Buffer; encrypted: boolean } {
-  const keyHex = process.env.VAULT_ENCRYPTION_KEY;
-  if (!keyHex || !/^[0-9a-fA-F]{64}$/.test(keyHex)) {
-    return { buffer: plain, encrypted: false };
+export class VaultEncryptionKeyError extends Error {
+  readonly code = "VAULT_ENCRYPTION_KEY_INVALID";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "VaultEncryptionKeyError";
   }
-  const key = Buffer.from(keyHex, "hex");
+}
+
+/**
+ * Strictly validates VAULT_ENCRYPTION_KEY as 64 hexadecimal characters (32 raw bytes for AES-256-GCM).
+ * Never includes key material in thrown error messages.
+ */
+export function parseVaultEncryptionKey(raw = process.env.VAULT_ENCRYPTION_KEY): Buffer {
+  if (typeof raw !== "string" || raw.length === 0) {
+    throw new VaultEncryptionKeyError("VAULT_ENCRYPTION_KEY is missing.");
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(raw)) {
+    throw new VaultEncryptionKeyError(
+      "VAULT_ENCRYPTION_KEY must be exactly 64 hexadecimal characters (256-bit key)."
+    );
+  }
+  const key = Buffer.from(raw, "hex");
+  if (key.byteLength !== 32) {
+    throw new VaultEncryptionKeyError("VAULT_ENCRYPTION_KEY decoded length must be 32 bytes.");
+  }
+  return key;
+}
+
+/**
+ * Fail-closed AES-256-GCM encryption for confidential Vault documents.
+ * Refuses to store plaintext if VAULT_ENCRYPTION_KEY is missing or malformed.
+ */
+export function encryptVaultBuffer(plain: Buffer): { buffer: Buffer; encrypted: true } {
+  const key = parseVaultEncryptionKey(process.env.VAULT_ENCRYPTION_KEY);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
@@ -402,15 +430,17 @@ export function encryptVaultBuffer(plain: Buffer): { buffer: Buffer; encrypted: 
   };
 }
 
+/**
+ * Decrypts NV1 AES-256-GCM payloads. Preserves backward compatibility with legacy non-NV1 records.
+ */
 export function decryptVaultBuffer(payload: Buffer): Buffer {
-  const keyHex = process.env.VAULT_ENCRYPTION_KEY;
   if (payload.subarray(0, 3).toString("ascii") !== "NV1") {
     return payload;
   }
-  if (!keyHex || !/^[0-9a-fA-F]{64}$/.test(keyHex)) {
-    throw new Error("VAULT_ENCRYPTION_KEY missing or invalid for encrypted document.");
+  if (payload.byteLength < 31) {
+    throw new Error("Encrypted vault payload is truncated or malformed.");
   }
-  const key = Buffer.from(keyHex, "hex");
+  const key = parseVaultEncryptionKey(process.env.VAULT_ENCRYPTION_KEY);
   const iv = payload.subarray(3, 15);
   const tag = payload.subarray(15, 31);
   const data = payload.subarray(31);
@@ -419,7 +449,8 @@ export function decryptVaultBuffer(payload: Buffer): Buffer {
   return Buffer.concat([decipher.update(data), decipher.final()]);
 }
 
-// Pluggable malware scan hook — returns "unconfigured" honestly when ClamAV daemon is absent.
+// Pluggable malware scan hook — returns "unconfigured" honestly when no scanner is wired.
+// Cloudflare Workers cannot open raw TCP sockets to clamd; use an HTTPS scanner API + quarantine queue.
 export async function scanBufferForMalware(_buffer: Buffer): Promise<{
   status: "clean" | "infected" | "unconfigured";
   scanner: string;
@@ -427,6 +458,6 @@ export async function scanBufferForMalware(_buffer: Buffer): Promise<{
   if (!process.env.CLAMAV_HOST) {
     return { status: "unconfigured", scanner: "none" };
   }
-  // Wire to TCP clamd INSTREAM protocol when CLAMAV_HOST / CLAMAV_PORT are provisioned.
+  // Stub only: raw TCP clamd INSTREAM is not active or supported on Cloudflare Workers.
   return { status: "unconfigured", scanner: "clamav_stub" };
 }

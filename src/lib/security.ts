@@ -3,7 +3,15 @@ import path from "path";
 import bcrypt from "bcryptjs";
 import type { NextRequest } from "next/server";
 
-// Sliding-window rate limiter (per-process; replace with Redis/Upstash in multi-instance deployments).
+/**
+ * BEST-EFFORT IN-MEMORY SLIDING-WINDOW RATE LIMITER (single Node process / single Worker isolate).
+ *
+ * LIMITATION ON CLOUDFLARE WORKERS:
+ * - State resets on isolate cold starts and is NOT shared across isolates or edge POPs.
+ * - Do NOT treat this as standalone production abuse protection for auth, OTP, or uploads.
+ * - Production must layer Cloudflare WAF Rate Limiting rules (edge) and/or Durable Objects
+ *   (strict atomic per-account / per-purpose counters). See SECURITY.md.
+ */
 interface RateBucket {
   timestamps: number[];
 }
@@ -46,6 +54,10 @@ export function checkRateLimit(
 }
 
 export function getClientIp(req: Request | NextRequest): string {
+  // Prefer Cloudflare's authoritative edge header when running behind Cloudflare / Workers.
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     return forwarded.split(",")[0]?.trim() || "unknown";

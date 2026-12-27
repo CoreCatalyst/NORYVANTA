@@ -28,16 +28,29 @@ export interface StorageDiagnostics {
   publicDomain: string | null;
 }
 
-const STRICT_PRIVATE_CATEGORIES = new Set(["vault", "resume", "inquiry", "client_doc"]);
+const STRICT_PRIVATE_CATEGORIES = new Set([
+  "vault",
+  "resume",
+  "inquiry",
+  "client_doc",
+  "tender",
+  "rfp",
+]);
+
+const EXPLICIT_PUBLIC_CATEGORIES = new Set([
+  "company_profile",
+  "public_tender_notice",
+]);
 
 /**
- * Prevents confidential/personal upload categories from ever being written to the public R2 bucket.
+ * Defaults all document categories (including tender & rfp) to private.
+ * Only explicitly public categories may enter the public R2 bucket.
  */
 export function resolveVisibilityForCategory(category: string): StorageVisibility {
   if (STRICT_PRIVATE_CATEGORIES.has(category)) {
     return "private";
   }
-  if (category === "company_profile" || category === "tender" || category === "rfp") {
+  if (EXPLICIT_PUBLIC_CATEGORIES.has(category)) {
     return "public";
   }
   return "private";
@@ -95,7 +108,12 @@ function createS3Client(cfg: NonNullable<ReturnType<typeof getS3Config>>): S3Cli
 export function getPublicAssetUrl(storageKey: string): string | null {
   const domain = process.env.R2_PUBLIC_DOMAIN?.trim().replace(/\/+$/, "");
   if (!domain) return null;
-  return `${domain}/${sanitizeStorageKey(storageKey)}`;
+  const safeKey = sanitizeStorageKey(storageKey);
+  const categoryPrefix = safeKey.split("/")[0] || "";
+  if (resolveVisibilityForCategory(categoryPrefix) !== "public") {
+    return null;
+  }
+  return `${domain}/${safeKey}`;
 }
 
 export function getStorageDiagnostics(): StorageDiagnostics {
