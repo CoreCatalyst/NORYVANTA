@@ -1,0 +1,92 @@
+name: Cloudflare Linux CI Build & Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-opennext-build:
+    name: Validate, Test & OpenNext Build (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # Non-secret build-time placeholders only. Never store production secrets here.
+      DATABASE_URL: "postgresql://ci_placeholder:ci_placeholder@127.0.0.1:5432/noryvanta_ci?schema=public"
+      SESSION_SECRET: "ci-non-secret-placeholder-minimum-32-chars-0000000000"
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      NEXT_PUBLIC_SITE_NAME: "NORYVANTA"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (lockfile)
+        run: npm ci
+
+      - name: Prisma schema validation & generate
+        run: |
+          npx prisma validate
+          npx prisma generate
+
+      - name: ESLint check
+        run: npx eslint src scripts tests open-next.config.ts --quiet
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Phase 2 Cloudflare compatibility tests
+        run: npx tsx tests/cloudflare-phase2.test.ts
+
+      - name: Production-readiness regression tests
+        run: npx tsx tests/prod-readiness.test.ts
+
+      - name: Build OpenNext Cloudflare Worker (no deploy)
+        run: |
+          set -o pipefail
+          npm run cf:build 2>&1 | tee opennext-build.log
+
+      - name: Verify OpenNext Worker, server functions, static assets & 48 API routes
+        run: |
+          set -e
+          test -f .open-next/worker.js
+          test -d .open-next/server-functions
+          test -d .open-next/assets
+          WORKER_BYTES=$(wc -c < .open-next/worker.js)
+          API_ROUTES=$(find src/app/api -name "route.ts" | wc -l)
+          echo "WORKER_JS_BYTES=$WORKER_BYTES"
+          echo "API_ROUTE_COUNT=$API_ROUTES"
+          ls -lh .open-next/
+          if [ "$API_ROUTES" -lt 48 ]; then
+            echo "Expected at least 48 API routes, found $API_ROUTES"
+            exit 1
+          fi
+          # Confirm no direct fs imports in API routes
+          if grep -rnE 'from\s+["'\''](node:)?fs(/promises)?["'\'']' src/app/api/; then
+            echo "Direct fs import found in API route!"
+            exit 1
+          fi
+          echo "OPENNEXT_LINUX_VERIFICATION_OK"
+
+      - name: Upload build log summary artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opennext-ci-logs
+          path: |
+            opennext-build.log
+          if-no-files-found: ignore
+          retention-days: 14

@@ -165,7 +165,10 @@ export async function putStoredObject(input: PutObjectInput): Promise<{
     return { backend: "r2_s3", key };
   }
 
-  // Local Node.js filesystem fallback (development only; unavailable on Workers).
+  // Local Node.js filesystem fallback (development only; explicitly refused on Workers).
+  if (getCfEnv()) {
+    throw new Error("R2 storage binding is required in Cloudflare Workers; local filesystem fallback is disabled.");
+  }
   const fs = await import("fs/promises");
   const baseDir = getUploadStorageDir();
   const targetDir = path.join(baseDir, input.visibility);
@@ -205,6 +208,9 @@ export async function getStoredObject(
   }
 
   // Local Node.js fallback: check visibility subdir first, then legacy flat dir for backward compatibility.
+  if (getCfEnv()) {
+    return null;
+  }
   const fs = await import("fs/promises");
   const baseDir = getUploadStorageDir();
   const candidates = [path.resolve(baseDir, visibility, key), path.resolve(baseDir, key)];
@@ -266,6 +272,9 @@ export async function deleteStoredObject(
     return;
   }
 
+  if (getCfEnv()) {
+    throw new Error("R2 storage binding is required in Cloudflare Workers; local filesystem fallback is disabled.");
+  }
   const fs = await import("fs/promises");
   const baseDir = getUploadStorageDir();
   for (const target of [path.resolve(baseDir, visibility, key), path.resolve(baseDir, key)]) {
